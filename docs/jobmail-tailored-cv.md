@@ -25,6 +25,14 @@ with:
 - `basics.targetCompany` set from `TARGET_COMPANY`; and
 - `basics.jobDescription` set from `JOB_DESCRIPTION`.
 
+With a job description, the view is tailored to the posting (see
+[ATS readiness and tailoring](ats-readiness.md)): included projects are ranked
+by relevance, each Signal project prints its two most relevant saved bullets in
+their saved order, and Tech lines list matching technologies first. Nothing is
+written or added. The run also writes an internal `ats-report.md`, which stays
+on the runner: it is not part of the uploaded artifact, and the workflow log
+shows only the score and check statuses.
+
 The source file on disk is never rewritten. The generated `resume.pdf` and
 `resume-name.txt` are uploaded as `jobmail-resume-<request_id>` with one-day
 retention. The normal Drive, SMTP, Telegram, and Discord delivery steps are
