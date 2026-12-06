@@ -121,10 +121,13 @@ scripts/
   send-deliveries.js               Runs both notification channels independently and reports each result
   discover-projects.js             Scans your repos and auto-tags untracked meta-repos with resume-project
   ats-report.js                    ATS readiness report for an existing PDF (optional job description, external scores)
+  verify-templates.js              Renders one resume through all six templates and checks every PDF (no delivery)
+  verify-pdf-extraction.py         Cross-checks those PDFs with PyMuPDF, pdfplumber, pypdf and pdftotext; page previews
   lib/resume-view.js               Builds the in-memory view a template renders (JobMail overlay, Signal limits, tailoring)
   lib/ats-optimize.js              Job-description tailoring: selects and orders saved content only
   lib/ats-keywords.js              Skill/technology vocabulary with aliases and target-role keyword profiles
   lib/ats-readiness.js             PDF + content checks behind ats-report.md / ats-report.json
+  lib/text-format.js               Project-title, URL and typo helpers shared by templates and checks
 .github/workflows/
   update-resume.yml                Flow A: repository_dispatch -> AI -> merge -> PDF -> upload to Drive
   update-work-experience.yml       Flow B: issues:opened -> AI -> merge -> PDF -> upload to Drive -> close issue
@@ -132,6 +135,7 @@ scripts/
   generate-jobmail-resume.yml      workflow_dispatch: transient tailored PDF artifact (used by JobMail)
   discover-projects.yml            Daily + workflow_dispatch: runs discover-projects.js
   sync-drive-mockups.yml           workflow_dispatch: runs sync-drive-folders.js (used by resume-admin)
+  verify-ats.yml                   Pull requests + main: tests and renders the FICTIONAL sample resume on Linux; no secrets, no delivery
 .github/ISSUE_TEMPLATE/
   work-experience.yml              Structured form for manual work experience entries
 notifier-template/notify-resume.yml  Template to copy into each tracked project repo
@@ -402,8 +406,15 @@ npm install
 git clone https://github.com/ChamathDilshanC/resume-data.git data
 npm run generate        # renders resume.pdf and ats-report.md/.json from data/resume.json
 npm run ats-report -- --pdf resume.pdf --jd-file posting.txt   # re-check against a job description
-npm test                # unit tests plus one headless-Chrome PDF test
+npm test                # unit, template-rule and headless-Chrome PDF tests (all six templates)
+npm run verify:templates                      # fictional sample resume through all six templates -> ats-verification/
+npm run verify:templates -- --resume data/resume.json --out tmp/real   # your own resume (output stays local)
+npm run verify:extraction                     # PyMuPDF, pdfplumber, pypdf and pdftotext cross-check + page PNGs
 ```
+
+None of these commands send, upload or commit anything. The same checks run in
+the `verify-ats.yml` workflow on every pull request, using only the fictional
+sample resume.
 
 Each generation prints one line such as `ATS readiness (internal, not an external
 ATS score): 86/100 | text-runs=PASS ...` and writes the full report, with
@@ -414,8 +425,8 @@ see [ATS readiness and tailoring](docs/ats-readiness.md).
 `resume.json` isn't in this repo — clone `resume-data` into `./data` (gitignored)
 first, or point `RESUME_JSON_PATH` at wherever your local copy lives.
 
-> **Font note:** the default template uses Calibri, Iconic uses Arial with Montserrat headings,
-> and Apex, Clarity, Ultra and Signal use Arial. Locally on Windows these render
+> **Font note:** the default template uses Calibri; Apex, Clarity, Iconic, Ultra
+> and Signal use Arial. No template loads a remote font. Locally on Windows these render
 > with the real fonts; the CI workflows install the metric-compatible
 > `fonts-crosextra-carlito` (Calibri) and `fonts-liberation` (Arial) packages
 > so GitHub's Linux runners produce the same line breaks and page count —
