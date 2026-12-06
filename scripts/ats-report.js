@@ -26,7 +26,7 @@ const fs = require("fs-extra");
 const path = require("path");
 const { prepareResumeView } = require("./lib/resume-view");
 const { analyzePdf, buildReadinessReport, formatReportMarkdown, formatReportSummary } = require("./lib/ats-readiness");
-const { renderResumeHtml, renderPdf } = require("../generate-pdf");
+const { renderResumeHtml, renderFittedPdf } = require("../generate-pdf");
 
 const ROOT = path.join(__dirname, "..");
 
@@ -69,13 +69,15 @@ async function main() {
     TARGET_ROLE: args.role || process.env.TARGET_ROLE || "",
     JOB_DESCRIPTION: jobDescription,
   };
-  const { view, templateName, profile, tailoring } = prepareResumeView(sourceData, env);
-  const html = await renderResumeHtml(view, templateName);
+  let { view, templateName, profile, tailoring } = prepareResumeView(sourceData, env);
+  let html;
   let layout = null;
   let checkedPdf = pdfPath;
   if (args.render) {
     checkedPdf = `${out}.pdf`;
-    layout = await renderPdf(html, checkedPdf);
+    ({ view, templateName, profile, tailoring, html, layout } = await renderFittedPdf(sourceData, env, checkedPdf));
+  } else {
+    html = await renderResumeHtml(view, templateName);
   }
   const pdf = await analyzePdf(await fs.readFile(checkedPdf));
   const report = buildReadinessReport({

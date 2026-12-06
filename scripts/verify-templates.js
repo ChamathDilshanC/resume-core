@@ -30,7 +30,7 @@ const path = require("node:path");
 const { prepareResumeView } = require("./lib/resume-view");
 const { analyzePdf, buildReadinessReport, formatReportMarkdown } = require("./lib/ats-readiness");
 const { projectTitle, stripProtocol } = require("./lib/text-format");
-const { renderResumeHtml, renderPdf } = require("../generate-pdf");
+const { renderFittedPdf } = require("../generate-pdf");
 
 const ROOT = path.join(__dirname, "..");
 const FIXTURE = path.join(__dirname, "lib", "fixtures", "ats-sample-resume.json");
@@ -84,11 +84,10 @@ function expectations(view, report) {
 
 async function verifyTemplate(templateName, sourceData, jobDescription, out) {
   const env = jobDescription ? { JOB_DESCRIPTION: jobDescription } : {};
-  const { view, profile, tailoring } = prepareResumeView({ ...sourceData, template: templateName }, env);
-  const html = await renderResumeHtml(view, templateName);
   const pdfPath = path.join(out, `${templateName}.pdf`);
-  const layout = await renderPdf(html, pdfPath);
-  const pdf = await analyzePdf(await fs.readFile(pdfPath));
+  // The same fitted render the generator uses, so a PDF checked here is the one it would deliver.
+  const { view, profile, tailoring, html, layout, pdfBuffer } = await renderFittedPdf({ ...sourceData, template: templateName }, env, pdfPath);
+  const pdf = await analyzePdf(pdfBuffer);
   const report = buildReadinessReport({ sourceData, view, html, pdf, layout, profile, tailoring, templateName, maxPages: 2 });
   await fs.writeJson(path.join(out, `${templateName}-report.json`), report, { spaces: 2 });
   await fs.writeFile(path.join(out, `${templateName}-report.md`), formatReportMarkdown(report), "utf8");
