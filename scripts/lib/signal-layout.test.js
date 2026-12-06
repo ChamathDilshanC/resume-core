@@ -50,3 +50,17 @@ test("PDF exporter defines a default compact project limit and searchable-text c
   assert.match(generator, /no searchable text|searchable PDF text|text extraction/);
   assert.match(generator, /maximum is 2/);
 });
+
+test("Signal keeps every font at 10pt or larger, no letter-spacing, and text bullets", () => {
+  const css = fs.readFileSync(path.join(templateDir, "styles.css"), "utf8");
+  const sizes = [...css.matchAll(/font-size:\s*([\d.]+)pt/g)].map((m) => Number(m[1]));
+  assert.ok(sizes.length > 0);
+  for (const size of sizes) assert.ok(size >= 10, `font-size ${size}pt is below 10pt`);
+  assert.doesNotMatch(css, /letter-spacing/);
+  assert.match(css, /\.highlights li::before\s*\{[^}]*content:\s*"\\2022"/);
+});
+
+test("Signal prints repository-slug project names as words", () => {
+  const html = fs.readFileSync(path.join(templateDir, "template.html"), "utf8");
+  assert.match(html, /<h3>\{\{projectTitle name\}\}<\/h3>/);
+});

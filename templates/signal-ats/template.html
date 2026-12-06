@@ -69,7 +69,7 @@
     {{#each projects}}
     <article class="entry">
       <div class="entry-heading">
-        {{#if name}}<h3>{{name}}</h3>{{/if}}
+        {{#if name}}<h3>{{projectTitle name}}</h3>{{/if}}
         {{#if role}}<p class="organization">{{role}}</p>{{/if}}
         {{#if (dateRange startDate endDate)}}<p class="dates">{{dateRange startDate endDate}}</p>{{/if}}
       </div>

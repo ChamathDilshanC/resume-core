@@ -25,8 +25,8 @@ body {
   color: var(--text-primary);
   background: white;
   font-family: var(--font-body);
-  font-size: 9.8pt;
-  line-height: 1.34;
+  font-size: 10.5pt;
+  line-height: 1.32;
   overflow-wrap: break-word;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
@@ -48,42 +48,44 @@ strong { font-weight: 700; }
 /* Header: name, the role being targeted, then plain-text contact lines. */
 .header { display: flow-root; padding-bottom: var(--space-4); border-bottom: 2px solid var(--accent); }
 .profile-photo { float: right; width: 86px; height: 86px; margin-left: 16px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); }
-h1 { margin: 0; font-size: 24pt; line-height: 1.1; font-weight: 700; letter-spacing: 0.2px; }
+h1 { margin: 0; font-size: 22pt; line-height: 1.1; font-weight: 700; }
 .headline { margin-top: var(--space-2); font-size: 12pt; font-weight: 700; color: var(--accent); }
-.contact { margin-top: var(--space-2); font-size: 9.5pt; color: var(--text-secondary); }
+.contact { margin-top: var(--space-2); font-size: 10pt; color: var(--text-secondary); }
 .contact:empty { display: none; }
 section { margin-top: var(--space-6); }
 h2 {
   margin: 0 0 var(--space-3);
   padding-bottom: var(--space-1);
   border-bottom: 0.6px solid var(--border);
-  font-size: 10pt;
-  line-height: 1.3;
+  font-size: 13pt;
+  line-height: 1.25;
   font-weight: 700;
-  letter-spacing: 0.8px;
   text-transform: uppercase;
   color: var(--accent);
 }
 .summary { color: var(--text-primary); }
 .declaration { margin-top: var(--space-6); color: var(--text-secondary); border-top: 0.6px solid var(--border); padding-top: var(--space-4); break-inside: avoid; page-break-inside: avoid; }
 
-/* Entries: bold title with the date range pushed to the right edge (flex, no tables),
-   organization or role underneath, one scope line, then evidence bullets. */
+/* Entries: bold title, organization or role, then dates, each on its own line in
+   that text order (no flex, floats or tables), one scope line, then evidence bullets. */
 .entry + .entry { margin-top: var(--space-5); }
 .entry-heading { display: block; }
 .entry-heading h3 { display: block; }
 .entry-heading .organization { display: block; margin-top: 1px; }
 .entry-heading .dates { display: block; margin-top: 1px; }
 .entry-title { min-width: 0; }
-h3 { margin: 0; font-size: 10.6pt; line-height: 1.35; font-weight: 700; }
+h3 { margin: 0; font-size: 11pt; line-height: 1.3; font-weight: 700; }
 .organization { font-weight: 600; color: var(--accent); }
-.dates { flex: none; white-space: nowrap; color: var(--text-secondary); font-size: 9.5pt; }
+.dates { white-space: nowrap; color: var(--text-secondary); font-size: 10pt; }
 .scope { margin-top: var(--space-2); color: var(--text-secondary); }
-.stack { margin-top: var(--space-2); font-size: 9.5pt; }
-.links { margin-top: var(--space-2); color: var(--text-secondary); font-size: 9.5pt; }
+.stack { margin-top: var(--space-2); font-size: 10pt; }
+.links { margin-top: var(--space-2); color: var(--text-secondary); font-size: 10pt; }
 .links a { text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 2px; }
-.highlights { margin-top: var(--space-2); padding-left: var(--space-6); list-style: disc; }
-.highlights li { padding-left: var(--space-1); margin-top: var(--space-1); }
+/* The bullet is a real "•" text character (not a drawn list marker), so it is
+   in the PDF text layer: parsers see where each bullet starts even when it wraps. */
+.highlights { margin-top: var(--space-2); padding-left: 0; list-style: none; }
+.highlights li { margin-top: var(--space-1); padding-left: 12px; text-indent: -12px; }
+.highlights li::before { content: "\2022"; display: inline-block; width: 12px; text-indent: 0; }
 .plain-list { padding: 0; list-style: none; }
 .skills li, .credentials li { margin-top: var(--space-2); }
 .skills li:first-child, .credentials li:first-child { margin-top: 0; }
