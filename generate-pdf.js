@@ -80,6 +80,19 @@ Handlebars.registerHelper("atsText", function (value) {
   return text;
 });
 
+// Project names often come straight from a GitHub repository slug
+// ("AutoML-Lab-Automated-Model-Training-Pipeline", "Main-DocMind-AI"). ATS
+// keyword matching and recruiters both read words, so print the slug as words
+// and drop a leading or trailing "Main" repository marker.
+Handlebars.registerHelper("projectTitle", function (value) {
+  const raw = String(value || "").trim();
+  if (!/^[\w.]+([-_][\w.]+)+$/.test(raw)) return raw;
+  const words = raw.split(/[-_]+/).filter(Boolean);
+  while (words.length > 1 && /^main$/i.test(words[0])) words.shift();
+  while (words.length > 1 && /^main$/i.test(words[words.length - 1])) words.pop();
+  return words.join(" ");
+});
+
 // ATS wants "City, Country" spelled out, but resume.json stores ISO codes.
 const COUNTRY_NAMES = {
   LK: "Sri Lanka",

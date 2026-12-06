@@ -25,7 +25,14 @@ result, AI use) are drafting inputs for the AI and are never printed.
   profile photo stays in the header and never changes the text flow below it.
 - Standard section names: Professional Summary, Core Skills, Work Experience,
   Projects, Education, Certifications, References.
-- Arial 10pt, selectable text, real hyperlinks, dates in the same entry heading.
+- Arial only, nothing below 10pt: body 10.5pt, contact/dates/tech lines 10pt, entry titles
+  11pt, section headings 13pt, name 22pt (Jobscan's 10-12pt body guidance). No letter-spacing,
+  which some extractors split into single letters.
+- Bullets are a real "•" text character, so they appear in the extracted text and parsers can
+  tell where each bullet starts even when it wraps.
+- Project names saved as repository slugs ("AutoML-Lab-Automated-Model-Training-Pipeline",
+  "Main-DocMind-AI") print as words ("AutoML Lab Automated Model Training Pipeline", "DocMind AI").
+- Selectable text, real hyperlinks, dates in the same entry heading.
 - Dates follow the title and organization in the same block flow, so the text
   order stays title, organization, dates.
 - The closing declaration is optional and is hidden when `basics.hideDeclaration` is
