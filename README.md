@@ -128,6 +128,7 @@ scripts/
   lib/ats-keywords.js              Skill/technology vocabulary with aliases and target-role keyword profiles
   lib/ats-readiness.js             PDF + content checks behind ats-report.md / ats-report.json
   lib/text-format.js               Project-title, URL and typo helpers shared by templates and checks
+  lib/page-fit.js                  Keeps any template within two pages by leaving out low-priority project bullets
 .github/workflows/
   update-resume.yml                Flow A: repository_dispatch -> AI -> merge -> PDF -> upload to Drive
   update-work-experience.yml       Flow B: issues:opened -> AI -> merge -> PDF -> upload to Drive -> close issue
