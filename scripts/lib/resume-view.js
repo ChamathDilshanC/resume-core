@@ -1,0 +1,55 @@
+// Builds the in-memory view a template renders. The saved resume.json is never
+// modified: JobMail targets, Signal compaction and job-description tailoring
+// all happen on a copy.
+
+const { buildTargetProfile, tailorProjects } = require("./ats-optimize");
+
+const DEFAULT_TEMPLATE = "default";
+const SIGNAL_TEMPLATE = "signal-ats";
+
+function templateNameFor(sourceData, env = {}) {
+  return sourceData.template || env.RESUME_TEMPLATE || DEFAULT_TEMPLATE;
+}
+
+// env: { TARGET_ROLE, TARGET_COMPANY, JOB_DESCRIPTION, RESUME_TEMPLATE }
+// Returns { view, templateName, profile, tailoring }.
+function prepareResumeView(sourceData, env = {}) {
+  const templateName = templateNameFor(sourceData, env);
+  const signal = templateName === SIGNAL_TEMPLATE;
+  const resumeFormat = sourceData.resumeFormat || {};
+  const includedCount = (sourceData.projects || []).filter((project) => project.includeInResume !== false).length;
+  const projectLimit = Number.isFinite(resumeFormat.projectLimit)
+    ? resumeFormat.projectLimit
+    : (signal ? 3 : includedCount);
+
+  // JobMail tailored generations are intentionally transient: the worker
+  // overlays the requested target on a private copy and never commits it back
+  // to resume-data or replaces the user's canonical Drive PDF.
+  const targetRole = String(env.TARGET_ROLE || "").trim();
+  const targetCompany = String(env.TARGET_COMPANY || "").trim();
+  const jobDescription = String(env.JOB_DESCRIPTION || "").trim();
+  const basics = {
+    ...(sourceData.basics || {}),
+    ...(targetRole ? { label: targetRole } : {}),
+    ...(targetCompany ? { targetCompany } : {}),
+    ...(jobDescription ? { jobDescription } : {}),
+  };
+
+  const profile = buildTargetProfile({ jobDescription, targetRole: basics.label });
+  const { projects, tailoring } = tailorProjects(sourceData.projects, profile, {
+    limit: projectLimit,
+    signal,
+    bulletLimit: 2,
+    techLimit: 10,
+  });
+
+  const view = {
+    ...sourceData,
+    basics,
+    projects,
+    references: signal && resumeFormat.includeReferences !== true ? [] : sourceData.references,
+  };
+  return { view, templateName, profile, tailoring };
+}
+
+module.exports = { prepareResumeView, templateNameFor, DEFAULT_TEMPLATE, SIGNAL_TEMPLATE };

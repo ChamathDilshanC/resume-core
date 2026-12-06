@@ -3,12 +3,19 @@
   margin: 11mm 14mm;
 }
 
+/* Every font size is a whole number of CSS pixels (pt x 4/3): 10.5pt = 14px,
+   11.25pt = 15px, 12pt = 16px, 13.5pt = 18px, 22.5pt = 30px. At fractional
+   pixel sizes (10pt = 13.33px, 13pt = 17.33px) Chrome writes every character
+   as its own PDF text run, and parsers that join runs with spaces then read
+   "E D U C A T I O N" and miss the email, LinkedIn URL and section headings. */
 :root {
   --text-primary: #111827;
   --text-secondary: #374151;
   --accent: #0b4f6c;
   --border: #cbd5e1;
-  --font-body: Arial, Helvetica, sans-serif;
+  /* Liberation Sans is the metric-compatible Arial installed on the Linux CI
+     runners, so line breaks and the two-page fit match a Windows/macOS render. */
+  --font-body: Arial, "Liberation Sans", Arimo, Helvetica, sans-serif;
   --space-1: 2px;
   --space-2: 4px;
   --space-3: 6px;
@@ -26,6 +33,11 @@ body {
   background: white;
   font-family: var(--font-body);
   font-size: 10.5pt;
+  /* Kerning makes Chrome split words into separate PDF text runs at kerning
+     pairs ("EDUCA" + "TION"), which parsers that join runs with spaces read
+     as two words. */
+  font-kerning: none;
+  font-feature-settings: "kern" 0, "liga" 0;
   line-height: 1.32;
   overflow-wrap: break-word;
   -webkit-print-color-adjust: exact;
@@ -48,16 +60,16 @@ strong { font-weight: 700; }
 /* Header: name, the role being targeted, then plain-text contact lines. */
 .header { display: flow-root; padding-bottom: var(--space-4); border-bottom: 2px solid var(--accent); }
 .profile-photo { float: right; width: 86px; height: 86px; margin-left: 16px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); }
-h1 { margin: 0; font-size: 22pt; line-height: 1.1; font-weight: 700; }
+h1 { margin: 0; font-size: 22.5pt; line-height: 1.1; font-weight: 700; }
 .headline { margin-top: var(--space-2); font-size: 12pt; font-weight: 700; color: var(--accent); }
-.contact { margin-top: var(--space-2); font-size: 10pt; color: var(--text-secondary); }
+.contact { margin-top: var(--space-2); font-size: 10.5pt; color: var(--text-secondary); }
 .contact:empty { display: none; }
 section { margin-top: var(--space-6); }
 h2 {
   margin: 0 0 var(--space-3);
   padding-bottom: var(--space-1);
   border-bottom: 0.6px solid var(--border);
-  font-size: 13pt;
+  font-size: 13.5pt;
   line-height: 1.25;
   font-weight: 700;
   text-transform: uppercase;
@@ -74,12 +86,12 @@ h2 {
 .entry-heading .organization { display: block; margin-top: 1px; }
 .entry-heading .dates { display: block; margin-top: 1px; }
 .entry-title { min-width: 0; }
-h3 { margin: 0; font-size: 11pt; line-height: 1.3; font-weight: 700; }
+h3 { margin: 0; font-size: 11.25pt; line-height: 1.3; font-weight: 700; }
 .organization { font-weight: 600; color: var(--accent); }
-.dates { white-space: nowrap; color: var(--text-secondary); font-size: 10pt; }
+.dates { white-space: nowrap; color: var(--text-secondary); font-size: 10.5pt; }
 .scope { margin-top: var(--space-2); color: var(--text-secondary); }
-.stack { margin-top: var(--space-2); font-size: 10pt; }
-.links { margin-top: var(--space-2); color: var(--text-secondary); font-size: 10pt; }
+.stack { margin-top: var(--space-2); }
+.links { margin-top: var(--space-2); color: var(--text-secondary); }
 .links a { text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 2px; }
 /* The bullet is a real "•" text character (not a drawn list marker), so it is
    in the PDF text layer: parsers see where each bullet starts even when it wraps. */

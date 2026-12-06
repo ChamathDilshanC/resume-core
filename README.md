@@ -120,6 +120,11 @@ scripts/
   send-discord.js                  Sends resume.pdf and optional images through a Discord webhook
   send-deliveries.js               Runs both notification channels independently and reports each result
   discover-projects.js             Scans your repos and auto-tags untracked meta-repos with resume-project
+  ats-report.js                    ATS readiness report for an existing PDF (optional job description, external scores)
+  lib/resume-view.js               Builds the in-memory view a template renders (JobMail overlay, Signal limits, tailoring)
+  lib/ats-optimize.js              Job-description tailoring: selects and orders saved content only
+  lib/ats-keywords.js              Skill/technology vocabulary with aliases and target-role keyword profiles
+  lib/ats-readiness.js             PDF + content checks behind ats-report.md / ats-report.json
 .github/workflows/
   update-resume.yml                Flow A: repository_dispatch -> AI -> merge -> PDF -> upload to Drive
   update-work-experience.yml       Flow B: issues:opened -> AI -> merge -> PDF -> upload to Drive -> close issue
@@ -151,6 +156,12 @@ The renderer overlays `basics.label`, `basics.targetCompany`, and
 `resume-data`, updates the canonical Google Drive file, or sends the tailored
 file through the normal delivery workflows. Artifact names include the opaque
 request ID so the server can retrieve only the matching result.
+
+When a job description is supplied, the view is also tailored to it: projects,
+the bullets that fill each project's bullet limit, and the order of each Tech
+line are chosen by relevance to the posting. Tailoring only selects and orders
+saved content; it never writes or adds text. See
+[ATS readiness and tailoring](docs/ats-readiness.md).
 
 ## One-time setup
 
@@ -389,16 +400,26 @@ The only thing you ever do by hand for a brand-new project: add the
 ```bash
 npm install
 git clone https://github.com/ChamathDilshanC/resume-data.git data
-npm run generate        # renders resume.pdf from data/resume.json + template.html
+npm run generate        # renders resume.pdf and ats-report.md/.json from data/resume.json
+npm run ats-report -- --pdf resume.pdf --jd-file posting.txt   # re-check against a job description
+npm test                # unit tests plus one headless-Chrome PDF test
 ```
+
+Each generation prints one line such as `ATS readiness (internal, not an external
+ATS score): 86/100 | text-runs=PASS ...` and writes the full report, with
+recommendations, to the gitignored `ats-report.md`. The score is DevResume's own
+heuristic, not the score of Jobscan, Resume Worded, ResumeGo or an employer's ATS;
+see [ATS readiness and tailoring](docs/ats-readiness.md).
 
 `resume.json` isn't in this repo — clone `resume-data` into `./data` (gitignored)
 first, or point `RESUME_JSON_PATH` at wherever your local copy lives.
 
-> **Font note:** the template uses Calibri. Locally on Windows this renders
-> with real Calibri; the CI workflows install the metric-compatible
-> `fonts-crosextra-carlito` package so GitHub's Linux runners produce
-> pixel-equivalent pagination — don't remove that step.
+> **Font note:** the default template uses Calibri, Iconic uses Arial with Montserrat headings,
+> and Apex, Clarity, Ultra and Signal use Arial. Locally on Windows these render
+> with the real fonts; the CI workflows install the metric-compatible
+> `fonts-crosextra-carlito` (Calibri) and `fonts-liberation` (Arial) packages
+> so GitHub's Linux runners produce the same line breaks and page count —
+> don't remove that step.
 
 To test the helper scripts locally, set the relevant environment variables
 (`GITHUB_TOKEN`, `SOURCE_REPO_OWNER`, `SOURCE_REPO_NAME`, `AI_API_KEY`, etc.)

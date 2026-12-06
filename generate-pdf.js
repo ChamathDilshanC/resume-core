@@ -4,13 +4,21 @@ const Handlebars = require("handlebars");
 const puppeteer = require("puppeteer");
 const pdfParse = require("pdf-parse");
 const { validateResume } = require("./scripts/lib/resume-validation");
+const { prepareResumeView } = require("./scripts/lib/resume-view");
+const {
+  analyzePdf,
+  buildReadinessReport,
+  formatReportMarkdown,
+  formatReportSummary,
+} = require("./scripts/lib/ats-readiness");
 
 const ROOT = __dirname;
 const RESUME_JSON_PATH = process.env.RESUME_JSON_PATH || path.join(ROOT, "data", "resume.json");
 const TEMPLATES_DIR = path.join(ROOT, "templates");
-const DEFAULT_TEMPLATE = "default";
 const OUTPUT_PDF_PATH = path.join(ROOT, "resume.pdf");
 const OUTPUT_NAME_PATH = path.join(ROOT, "resume-name.txt");
+const OUTPUT_REPORT_JSON_PATH = path.join(ROOT, "ats-report.json");
+const OUTPUT_REPORT_MD_PATH = path.join(ROOT, "ats-report.md");
 
 Handlebars.registerHelper("joinList", function (list) {
   if (!Array.isArray(list)) return "";
@@ -168,42 +176,67 @@ function pdfDisplayName(resumeData) {
   return safe ? `${safe}.pdf` : "resume.pdf";
 }
 
+// Renders a prepared view with its template; inlines the template CSS and the
+// profile photo so the HTML is self-contained.
+async function renderResumeHtml(view, templateName) {
+  const templateDir = path.join(TEMPLATES_DIR, templateName);
+  if (!(await fs.pathExists(path.join(templateDir, "template.html")))) {
+    throw new Error(`Unknown template "${templateName}" — no templates/${templateName}/template.html found.`);
+  }
+  const templateSource = await fs.readFile(path.join(templateDir, "template.html"), "utf8");
+  const stylesSource = await fs.readFile(path.join(templateDir, "styles.css"), "utf8");
+
+  // Photo-free templates should not depend on an unused image asset existing.
+  if (templateSource.includes("basics.image") && view.basics?.image) {
+    view.basics = { ...view.basics, image: await resolveImageToDataUri(view.basics.image) };
+  }
+
+  const template = Handlebars.compile(templateSource);
+  return template(view).replace(
+    /<!--\s*INLINE_STYLES\s*-->/,
+    () => `<style>${stylesSource}</style>`
+  );
+}
+
+async function renderPdf(html, outputPath) {
+  const browser = await puppeteer.launch({
+    headless: true,
+    args: ["--no-sandbox", "--disable-setuid-sandbox"],
+  });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: "networkidle0" });
+    await page.pdf({
+      path: outputPath,
+      format: "A4",
+      printBackground: true,
+      margin: { top: "12mm", bottom: "12mm", left: "15mm", right: "15mm" },
+    });
+  } finally {
+    await browser.close();
+  }
+}
+
+// Writes ats-report.json / ats-report.md beside the PDF. Only the score and
+// check statuses reach the console: resume-core is public, so its workflow
+// logs must not contain resume content.
+async function writeReadinessReport({ sourceData, view, html, pdfBuffer, profile, tailoring, templateName }) {
+  const pdf = await analyzePdf(pdfBuffer);
+  const report = buildReadinessReport({ sourceData, view, html, pdf, profile, tailoring, templateName, maxPages: 2 });
+  await fs.writeJson(OUTPUT_REPORT_JSON_PATH, report, { spaces: 2 });
+  await fs.writeFile(OUTPUT_REPORT_MD_PATH, formatReportMarkdown(report), "utf8");
+  console.log(formatReportSummary(report));
+  return report;
+}
+
 async function generateResumePdf() {
   const sourceData = await fs.readJson(RESUME_JSON_PATH);
-  const templateNameHint = sourceData.template || process.env.RESUME_TEMPLATE || DEFAULT_TEMPLATE;
-  const includedProjects = sourceData.projects?.filter((project) => project.includeInResume !== false) || [];
   const resumeFormat = sourceData.resumeFormat || {};
-  const projectLimit = templateNameHint === "signal-ats"
-    ? (Number.isFinite(resumeFormat.projectLimit) ? resumeFormat.projectLimit : 3)
-    : (Number.isFinite(resumeFormat.projectLimit) ? resumeFormat.projectLimit : includedProjects.length);
-  const optimizedProjects = projectLimit > 0 ? includedProjects.slice(0, projectLimit) : includedProjects;
-  const renderedProjects = templateNameHint === "signal-ats"
-    ? optimizedProjects.map((project) => ({
-        ...project,
-        description: "",
-        highlights: (project.highlights || []).slice(0, 2),
-        technologies: (project.technologies || []).slice(0, 10),
-      }))
-    : optimizedProjects;
-  // JobMail tailored generations are intentionally transient: the worker
-  // overlays the requested target on a private copy and never commits it back
-  // to resume-data or replaces the user's canonical Drive PDF.
-  const targetRole = String(process.env.TARGET_ROLE || "").trim();
-  const targetCompany = String(process.env.TARGET_COMPANY || "").trim();
-  const jobDescription = String(process.env.JOB_DESCRIPTION || "").trim();
-  const resumeData = {
-    ...sourceData,
-    basics: {
-      ...(sourceData.basics || {}),
-      ...(targetRole ? { label: targetRole } : {}),
-      ...(targetCompany ? { targetCompany } : {}),
-      ...(jobDescription ? { jobDescription } : {}),
-    },
-    projects: renderedProjects,
-    references: templateNameHint === "signal-ats" && resumeFormat.includeReferences !== true
-      ? []
-      : sourceData.references,
-  };
+  const { view: resumeData, templateName, profile, tailoring } = prepareResumeView(sourceData, process.env);
+  if (tailoring.applied) {
+    console.log(`Job-description tailoring applied: ${profile.terms.length} target terms; projects and bullets chosen from saved content only.`);
+  }
+
   const validation = validateResume(resumeData);
   const criticalFindings = validation.findings.filter((item) => item.severity === "critical");
   if (criticalFindings.length) {
@@ -214,61 +247,35 @@ async function generateResumePdf() {
     console.warn(`Resume validation ${warning.severity}: ${warning.field}: ${warning.description}`);
   }
 
-  const templateName = resumeData.template || process.env.RESUME_TEMPLATE || DEFAULT_TEMPLATE;
-  const templateDir = path.join(TEMPLATES_DIR, templateName);
-  if (!(await fs.pathExists(path.join(templateDir, "template.html")))) {
-    throw new Error(`Unknown template "${templateName}" — no templates/${templateName}/template.html found.`);
+  const html = await renderResumeHtml(resumeData, templateName);
+  await renderPdf(html, OUTPUT_PDF_PATH);
+
+  const pdfBuffer = await fs.readFile(OUTPUT_PDF_PATH);
+  const parsedPdf = await pdfParse(pdfBuffer);
+  const extractedText = parsedPdf.text || "";
+  if (!extractedText.trim()) {
+    throw new Error("Generated PDF contains no searchable text.");
   }
-  const templateSource = await fs.readFile(path.join(templateDir, "template.html"), "utf8");
-  const stylesSource = await fs.readFile(path.join(templateDir, "styles.css"), "utf8");
-
-  // Photo-free templates should not depend on an unused image asset existing.
-  if (templateSource.includes("basics.image") && resumeData.basics?.image) {
-    resumeData.basics.image = await resolveImageToDataUri(resumeData.basics.image);
+  if (resumeData.basics?.name && !extractedText.includes(resumeData.basics.name)) {
+    throw new Error("Candidate name was lost from the searchable PDF text.");
+  }
+  if (resumeData.basics?.email && !extractedText.includes(resumeData.basics.email)) {
+    throw new Error("Candidate email was lost from the searchable PDF text.");
   }
 
-  const template = Handlebars.compile(templateSource);
-  const html = template(resumeData).replace(
-    /<!--\s*INLINE_STYLES\s*-->/,
-    () => `<style>${stylesSource}</style>`
-  );
-
-  const browser = await puppeteer.launch({
-    headless: true,
-    args: ["--no-sandbox", "--disable-setuid-sandbox"],
-  });
-
+  // Advisory: a report failure must never block delivery of a valid PDF.
   try {
-    const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "networkidle0" });
-    await page.pdf({
-      path: OUTPUT_PDF_PATH,
-      format: "A4",
-      printBackground: true,
-      margin: { top: "12mm", bottom: "12mm", left: "15mm", right: "15mm" },
-    });
-
-    const pdfBuffer = await fs.readFile(OUTPUT_PDF_PATH);
-    const parsedPdf = await pdfParse(pdfBuffer);
-    const extractedText = parsedPdf.text || "";
-    if (!extractedText.trim()) {
-      throw new Error("Generated PDF contains no searchable text.");
-    }
-    if (resumeData.basics?.name && !extractedText.includes(resumeData.basics.name)) {
-      throw new Error("Candidate name was lost from the searchable PDF text.");
-    }
-    if (resumeData.basics?.email && !extractedText.includes(resumeData.basics.email)) {
-      throw new Error("Candidate email was lost from the searchable PDF text.");
-    }
-    if (templateName === "signal-ats" &&
-        resumeFormat.projectLimit == null &&
-        parsedPdf.numpages > 2) {
-      throw new Error(`Optimized Signal PDF is ${parsedPdf.numpages} pages; maximum is 2.`);
-    }
-    console.log(`PDF extraction check passed: ${parsedPdf.numpages} page(s), ${extractedText.length} characters.`);
-  } finally {
-    await browser.close();
+    await writeReadinessReport({ sourceData, view: resumeData, html, pdfBuffer, profile, tailoring, templateName });
+  } catch (error) {
+    console.warn(`ATS readiness report skipped: ${error.message}`);
   }
+
+  if (templateName === "signal-ats" &&
+      resumeFormat.projectLimit == null &&
+      parsedPdf.numpages > 2) {
+    throw new Error(`Optimized Signal PDF is ${parsedPdf.numpages} pages; maximum is 2.`);
+  }
+  console.log(`PDF extraction check passed: ${parsedPdf.numpages} page(s), ${extractedText.length} characters.`);
 
   const displayName = pdfDisplayName(resumeData);
   await fs.writeFile(OUTPUT_NAME_PATH, displayName, "utf8");
@@ -276,7 +283,11 @@ async function generateResumePdf() {
   console.log(`Resume PDF generated at ${OUTPUT_PDF_PATH} (display name: ${displayName})`);
 }
 
-generateResumePdf().catch((error) => {
-  console.error("Failed to generate resume PDF:", error);
-  process.exit(1);
-});
+module.exports = { renderResumeHtml, renderPdf, pdfDisplayName };
+
+if (require.main === module) {
+  generateResumePdf().catch((error) => {
+    console.error("Failed to generate resume PDF:", error);
+    process.exit(1);
+  });
+}
