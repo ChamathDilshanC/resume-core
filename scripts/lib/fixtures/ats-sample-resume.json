@@ -1,0 +1,89 @@
+{
+  "template": "signal-ats",
+  "basics": {
+    "name": "Alex Example",
+    "label": "Junior DevOps Engineer",
+    "email": "alex.example@example.com",
+    "phone": "+1 555 010 0199",
+    "url": "https://example.com",
+    "summary": "Junior DevOps engineer who builds CI/CD pipelines with GitHub Actions, provisions AWS infrastructure with Terraform and packages services with Docker. Fictional sample data used only by automated tests.",
+    "location": { "city": "Springfield", "countryCode": "US" },
+    "profiles": [
+      { "network": "LinkedIn", "username": "alex-example", "url": "https://www.linkedin.com/in/alex-example/" },
+      { "network": "GitHub", "username": "alex-example", "url": "https://github.com/alex-example" }
+    ],
+    "hideDeclaration": true,
+    "includeProfileImage": false,
+    "includeReferences": false
+  },
+  "work": [
+    {
+      "name": "Example Cloud Ltd",
+      "position": "DevOps Intern",
+      "startDate": "2025-01",
+      "endDate": "2025-07",
+      "highlights": [
+        "Automated 12 GitHub Actions workflows for build, test and deployment, cutting manual release steps for 4 services.",
+        "Containerized 3 Python services with Docker and documented the runbooks for the support team."
+      ]
+    },
+    {
+      "name": "Sample Studio",
+      "position": "Freelance Web Developer",
+      "startDate": "2023-06",
+      "endDate": "Present",
+      "highlights": [
+        "Delivered 8 client websites with React and Node.js, each with automated tests in CI."
+      ]
+    }
+  ],
+  "skills": [
+    { "name": "Cloud and DevOps", "keywords": ["AWS", "Terraform", "Docker", "Kubernetes", "GitHub Actions", "Linux"] },
+    { "name": "Languages", "keywords": ["Python", "Bash", "TypeScript"] },
+    { "name": "Testing", "keywords": ["pytest", "Unit Testing"] }
+  ],
+  "projects": [
+    {
+      "name": "Sample-Web-Shop",
+      "description": "A demo storefront.",
+      "highlights": [
+        "Built a React storefront with a product catalogue and a checkout page.",
+        "Styled the catalogue with Tailwind CSS and added dark mode."
+      ],
+      "technologies": ["React", "TypeScript", "Tailwind CSS"],
+      "startDate": "2024-01",
+      "endDate": "2024-03"
+    },
+    {
+      "name": "Main-Infra-Lab",
+      "description": "Infrastructure playground.",
+      "highlights": [
+        "Wrote a README describing the folder layout.",
+        "Provisioned an AWS VPC, ECS cluster and IAM roles with Terraform modules validated in CI.",
+        "Added CloudWatch alarms for monitoring the ECS service."
+      ],
+      "technologies": ["Markdown", "HCL", "Terraform", "AWS", "ECS", "IAM", "CloudWatch"],
+      "startDate": "2024-04",
+      "endDate": "2024-06"
+    },
+    {
+      "name": "Hidden-Project",
+      "includeInResume": false,
+      "description": "Not printed.",
+      "highlights": ["Configured Ansible playbooks for Linux servers."],
+      "technologies": ["Ansible"]
+    }
+  ],
+  "education": [
+    {
+      "institution": "Example University",
+      "studyType": "BSc",
+      "area": "Computer Science",
+      "startDate": "2021-09",
+      "endDate": "2024-06"
+    }
+  ],
+  "certificates": [
+    { "name": "Example Cloud Practitioner", "issuer": "Example Academy" }
+  ]
+}

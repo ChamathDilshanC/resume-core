@@ -6,6 +6,7 @@
   "main": "generate-pdf.js",
   "scripts": {
     "generate": "node generate-pdf.js",
+    "ats-report": "node scripts/ats-report.js",
     "fetch-repo-data": "node scripts/fetch-repo-data.js",
     "generate-bullets": "node scripts/generate-bullets.js",
     "merge-project": "node scripts/merge-project.js",

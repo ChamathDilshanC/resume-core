@@ -15,3 +15,7 @@ npm-debug.log*
 # Local AI handoff files may include private repository documentation.
 /repo-data.json
 /bullets.json
+
+# ATS readiness report written beside resume.pdf; may quote resume content
+/ats-report.json
+/ats-report.md
