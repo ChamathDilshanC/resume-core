@@ -60,6 +60,17 @@ test("Signal keeps every font at 10pt or larger, no letter-spacing, and text bul
   assert.match(css, /\.highlights li::before\s*\{[^}]*content:\s*"\\2022"/);
 });
 
+test("Signal font sizes are whole CSS pixels and kerning is off, so Chrome writes whole words", () => {
+  const css = fs.readFileSync(path.join(templateDir, "styles.css"), "utf8");
+  const sizes = [...css.matchAll(/font-size:\s*([\d.]+)pt/g)].map((m) => Number(m[1]));
+  for (const size of sizes) {
+    const px = (size * 4) / 3;
+    assert.ok(Math.abs(px - Math.round(px)) < 1e-9, `font-size ${size}pt is ${px.toFixed(2)}px; use a multiple of 0.75pt`);
+  }
+  assert.doesNotMatch(css, /font-size:\s*[\d.]+(px|em|rem)/, "keep sizes in pt so this test sees them");
+  assert.match(css, /font-kerning:\s*none/);
+});
+
 test("Signal prints repository-slug project names as words", () => {
   const html = fs.readFileSync(path.join(templateDir, "template.html"), "utf8");
   assert.match(html, /<h3>\{\{projectTitle name\}\}<\/h3>/);
