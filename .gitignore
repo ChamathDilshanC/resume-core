@@ -19,3 +19,7 @@ npm-debug.log*
 # ATS readiness report written beside resume.pdf; may quote resume content
 /ats-report.json
 /ats-report.md
+
+# ATS verification output (scripts/verify-templates.js)
+/ats-verification*/
+/ats-sample-jd.txt
