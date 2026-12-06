@@ -67,7 +67,7 @@
     {{#each projects}}
     <article class="entry">
       <div class="entry-heading">
-        {{#if name}}<h3>{{name}}</h3>{{/if}}
+        {{#if name}}<h3>{{projectTitle name}}</h3>{{/if}}
         {{#if description}}<p class="description">{{description}}</p>{{/if}}
       </div>
       {{#if links.length}}
@@ -109,6 +109,8 @@
   </section>
   {{/if}}
 
+  {{!-- References carry other people's phone numbers: print them only when the owner opts in. --}}
+  {{#if basics.includeReferences}}
   {{#if references.length}}
   <section>
     <h2>References</h2>
@@ -116,6 +118,7 @@
       {{#each references}}<li>{{#if name}}<strong>{{name}}</strong>{{/if}}{{#if reference}}{{#if name}} - {{/if}}{{reference}}{{/if}}</li>{{/each}}
     </ul>
   </section>
+  {{/if}}
   {{/if}}
 
   {{#unless basics.hideDeclaration}}
