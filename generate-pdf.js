@@ -5,6 +5,7 @@ const puppeteer = require("puppeteer");
 const pdfParse = require("pdf-parse");
 const { validateResume } = require("./scripts/lib/resume-validation");
 const { prepareResumeView } = require("./scripts/lib/resume-view");
+const { fitToPageLimit } = require("./scripts/lib/page-fit");
 const { atsText, projectTitle, stripProtocol } = require("./scripts/lib/text-format");
 const {
   analyzePdf,
@@ -214,29 +215,65 @@ function measurePrintLayout() {
   return { overflowing, clipped, hidden };
 }
 
-// Renders the PDF and returns layout facts measured in the same page:
+// Runs fn(render) with one headless Chrome; render(html, outputPath) writes
+// the PDF and returns layout facts measured in the same page:
 // { overflowing, clipped, hidden } lists of element descriptions.
-async function renderPdf(html, outputPath) {
+async function withPdfRenderer(fn) {
   const browser = await puppeteer.launch({
     headless: true,
     args: ["--no-sandbox", "--disable-setuid-sandbox"],
   });
-  try {
+  const render = async (html, outputPath) => {
     const page = await browser.newPage();
-    await page.emulateMediaType("print");
-    await page.setViewport({ width: PRINT_CONTENT_WIDTH_PX, height: 1123 });
-    await page.setContent(html, { waitUntil: "networkidle0" });
-    const layout = await page.evaluate(measurePrintLayout);
-    await page.pdf({
-      path: outputPath,
-      format: "A4",
-      printBackground: true,
-      margin: PDF_MARGIN,
-    });
-    return layout;
+    try {
+      await page.emulateMediaType("print");
+      await page.setViewport({ width: PRINT_CONTENT_WIDTH_PX, height: 1123 });
+      await page.setContent(html, { waitUntil: "networkidle0" });
+      const layout = await page.evaluate(measurePrintLayout);
+      await page.pdf({
+        path: outputPath,
+        format: "A4",
+        printBackground: true,
+        margin: PDF_MARGIN,
+      });
+      return layout;
+    } finally {
+      await page.close();
+    }
+  };
+  try {
+    return await fn(render);
   } finally {
     await browser.close();
   }
+}
+
+async function renderPdf(html, outputPath) {
+  return withPdfRenderer((render) => render(html, outputPath));
+}
+
+// Prepares the view, renders it to outputPath and, when the PDF is longer
+// than the page limit (resumeFormat.maxPages, default 2), prints fewer
+// low-priority project bullets until it fits (scripts/lib/page-fit.js).
+// resumeFormat.fitToPages: false turns fitting off.
+// Returns { view, templateName, profile, tailoring, html, layout, pdfBuffer, pages }.
+async function renderFittedPdf(sourceData, env, outputPath) {
+  const prepared = prepareResumeView(sourceData, env);
+  const resumeFormat = sourceData.resumeFormat || {};
+  const maxPages = Number.isFinite(resumeFormat.maxPages) ? resumeFormat.maxPages : 2;
+  return withPdfRenderer(async (renderOne) => {
+    const render = async (view) => {
+      const html = await renderResumeHtml(view, prepared.templateName);
+      const layout = await renderOne(html, outputPath);
+      const pdfBuffer = await fs.readFile(outputPath);
+      const pages = (await pdfParse(pdfBuffer)).numpages;
+      return { html, layout, pdfBuffer, pages };
+    };
+    const fitted = resumeFormat.fitToPages === false
+      ? { view: prepared.view, result: await render(prepared.view) }
+      : await fitToPageLimit({ view: prepared.view, profile: prepared.profile, tailoring: prepared.tailoring, maxPages, render });
+    return { ...prepared, view: fitted.view, maxPages, ...fitted.result };
+  });
 }
 
 // Writes ats-report.json / ats-report.md beside the PDF. Only the score and
@@ -254,12 +291,8 @@ async function writeReadinessReport({ sourceData, view, html, pdfBuffer, layout,
 async function generateResumePdf() {
   const sourceData = await fs.readJson(RESUME_JSON_PATH);
   const resumeFormat = sourceData.resumeFormat || {};
-  const { view: resumeData, templateName, profile, tailoring } = prepareResumeView(sourceData, process.env);
-  if (tailoring.applied) {
-    console.log(`Job-description tailoring applied: ${profile.terms.length} target terms; projects and bullets chosen from saved content only.`);
-  }
-
-  const validation = validateResume(resumeData);
+  const { view: preparedView } = prepareResumeView(sourceData, process.env);
+  const validation = validateResume(preparedView);
   const criticalFindings = validation.findings.filter((item) => item.severity === "critical");
   if (criticalFindings.length) {
     const summary = criticalFindings.map((item) => `${item.field}: ${item.description}`).join("\n");
@@ -269,10 +302,15 @@ async function generateResumePdf() {
     console.warn(`Resume validation ${warning.severity}: ${warning.field}: ${warning.description}`);
   }
 
-  const html = await renderResumeHtml(resumeData, templateName);
-  const layout = await renderPdf(html, OUTPUT_PDF_PATH);
-
-  const pdfBuffer = await fs.readFile(OUTPUT_PDF_PATH);
+  const {
+    view: resumeData, templateName, profile, tailoring, html, layout, pdfBuffer,
+  } = await renderFittedPdf(sourceData, process.env, OUTPUT_PDF_PATH);
+  if (tailoring.applied) {
+    console.log(`Job-description tailoring applied: ${profile.terms.length} target terms; projects and bullets chosen from saved content only.`);
+  }
+  if (tailoring.pageFit?.removedSteps) {
+    console.log(`Page fit: ${tailoring.pageFit.removedSteps} lower-priority project bullet(s) or project(s) left out to fit ${tailoring.pageFit.maxPages} pages; see ats-report.md.`);
+  }
   const parsedPdf = await pdfParse(pdfBuffer);
   const extractedText = parsedPdf.text || "";
   if (!extractedText.trim()) {
@@ -305,7 +343,7 @@ async function generateResumePdf() {
   console.log(`Resume PDF generated at ${OUTPUT_PDF_PATH} (display name: ${displayName})`);
 }
 
-module.exports = { renderResumeHtml, renderPdf, pdfDisplayName };
+module.exports = { renderResumeHtml, renderPdf, renderFittedPdf, withPdfRenderer, pdfDisplayName };
 
 if (require.main === module) {
   generateResumePdf().catch((error) => {

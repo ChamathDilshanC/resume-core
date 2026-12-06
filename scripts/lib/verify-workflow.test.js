@@ -7,7 +7,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.join(__dirname, "..", "..");
-const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "verify-ats.yml"), "utf8");
+// Git on Windows checks files out with CRLF; the rules below are about content.
+const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "verify-ats.yml"), "utf8").replace(/\r\n/g, "\n");
 const DELIVERY = /send-(email|telegram|discord|deliveries)|upload-to-drive|sync-drive|commit-and-push|nodemailer|googleapis|gmail|outlook|smtp|telegram|discord/i;
 
 function steps(yaml) {

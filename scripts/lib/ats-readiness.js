@@ -1026,6 +1026,10 @@ function formatReportMarkdown(report) {
       ? "Job-description tailoring applied: projects, project bullets and Tech lines were chosen and ordered by relevance from saved content only."
       : "No job description supplied: projects and bullets are printed in your saved order.");
     lines.push(`- Projects printed: ${report.tailoring.projectOrder.join(", ") || "none"}`);
+    if (report.tailoring.pageFit?.removedSteps) {
+      const fit = report.tailoring.pageFit;
+      lines.push(`- Page fit: ${fit.removedSteps} lower-priority project bullet(s) or project(s) left out to keep the resume within ${fit.maxPages} pages (${fit.fits ? "fits" : "still over the limit"}). Work experience, skills, education and the summary are never shortened.`);
+    }
     if (report.tailoring.projectsOmitted.length) lines.push(`- Projects not printed (limit): ${report.tailoring.projectsOmitted.join(", ")}`);
     for (const hidden of report.tailoring.hiddenBullets) lines.push(`- Bullet not printed (limit) in ${hidden.project}: ${hidden.text}`);
     lines.push("");

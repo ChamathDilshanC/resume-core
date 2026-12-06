@@ -42,7 +42,7 @@ All six templates follow the same rendering rules, enforced by
 | --- | --- | --- | --- |
 | `signal-ats` | Arial | 10.5pt | Single column, compact; tailoring limits projects and bullets to fit 2 pages |
 | `default` | Calibri (Carlito on Linux) | 10.5pt | Optional photo floats beside the header text |
-| `apex-ats` | Arial | 10.5pt | Prints every saved bullet; set a project limit for 2 pages |
+| `apex-ats` | Arial | 10.5pt | Prints saved bullets; the page fit trims low-priority project bullets to stay within 2 pages |
 | `clarity-ats` | Arial | 10.5pt | Same as Apex with a lighter header |
 | `iconic` | Arial | 10.5pt | Centred header; no remote web font |
 | `ultra` | Arial | 10.5pt | Blue accents; headings at weight 700 |
@@ -177,6 +177,25 @@ Tailoring **only selects and orders saved content**. It never writes, rewrites
 or adds text; tests check that every printed bullet and technology exists in
 the saved resume. Excluded projects stay excluded. Without a job description
 the saved order is kept exactly, so the admin preview and the PDF match.
+
+## Two-page fit
+
+Every template is held to two pages (`resumeFormat.maxPages`, default 2).
+`generate-pdf.js` renders the resume and, when the PDF is longer, `scripts/lib/page-fit.js`
+removes content in this order, re-rendering after each step:
+
+1. Work experience, skills, education, certifications, the summary and contact
+   details are never shortened, and fonts, sizes and spacing never change.
+2. A project bullet is removed from the project that prints the most bullets, down to two
+   per project. The bullet removed is the least important: lowest relevance to the job
+   description (or target role), then one without a measurable result, then the latest in
+   saved order.
+3. Projects then shrink to one bullet each, last project first.
+4. Only then is the last (lowest-ranked) project dropped, and at least two projects stay.
+
+Nothing is rewritten or added. Every omission is listed in the report's Tailoring section, and a
+resume that still cannot fit is reported as over the limit rather than hollowed out.
+`resumeFormat.fitToPages: false` turns fitting off.
 
 ## Command line
 
