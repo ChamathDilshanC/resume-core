@@ -2,25 +2,31 @@
 // ATS readiness report for an existing PDF.
 //
 //   node scripts/ats-report.js [--json data/resume.json] [--pdf resume.pdf]
-//     [--role "Junior DevOps Engineer"] [--jd-file posting.txt]
-//     [--external "Resume Worded=78"] [--out ats-report]
+//     [--template signal-ats] [--render] [--role "Junior DevOps Engineer"]
+//     [--jd-file posting.txt] [--external "Resume Worded=78"] [--out ats-report]
 //
 // --json      saved resume (default: RESUME_JSON_PATH or data/resume.json)
 // --pdf       PDF to check (default: resume.pdf). It should be generated from
-//             the same resume, role and job description.
+//             the same resume, template, role and job description.
+// --template  template the PDF was made with (default: the resume's own)
+// --render    render the PDF now (to <out>.pdf) instead of reading --pdf; also
+//             measures clipped, overflowing and hidden text
 // --role      target role (default: TARGET_ROLE, else basics.label)
 // --jd-file   job description text file (default: JOB_DESCRIPTION env)
 // --external  an external ATS checker score you measured yourself; repeatable.
 //             It is printed beside, never merged into, the internal score.
 // --out       output path without extension (default: ats-report)
 //
-// Writes <out>.json and <out>.md and prints a one-line summary.
+// Writes <out>.json and <out>.md and prints a one-line summary with no resume
+// content. The report has three separate numbers: the internal readiness
+// score, the job-description match (with --jd-file) and the external scores
+// you entered; they are never combined.
 
 const fs = require("fs-extra");
 const path = require("path");
 const { prepareResumeView } = require("./lib/resume-view");
 const { analyzePdf, buildReadinessReport, formatReportMarkdown, formatReportSummary } = require("./lib/ats-readiness");
-const { renderResumeHtml } = require("../generate-pdf");
+const { renderResumeHtml, renderPdf } = require("../generate-pdf");
 
 const ROOT = path.join(__dirname, "..");
 
@@ -30,6 +36,10 @@ function parseArgs(argv) {
     const flag = argv[index];
     const value = argv[index + 1];
     if (!flag.startsWith("--")) throw new Error(`Unexpected argument: ${flag}`);
+    if (flag === "--render") {
+      args.render = true;
+      continue;
+    }
     if (value === undefined || value.startsWith("--")) throw new Error(`${flag} needs a value`);
     index += 1;
     if (flag === "--external") {
@@ -52,7 +62,8 @@ async function main() {
     ? await fs.readFile(path.resolve(args["jd-file"]), "utf8")
     : process.env.JOB_DESCRIPTION || "";
 
-  const sourceData = await fs.readJson(jsonPath);
+  const saved = await fs.readJson(jsonPath);
+  const sourceData = args.template ? { ...saved, template: args.template } : saved;
   const env = {
     ...process.env,
     TARGET_ROLE: args.role || process.env.TARGET_ROLE || "",
@@ -60,9 +71,15 @@ async function main() {
   };
   const { view, templateName, profile, tailoring } = prepareResumeView(sourceData, env);
   const html = await renderResumeHtml(view, templateName);
-  const pdf = await analyzePdf(await fs.readFile(pdfPath));
+  let layout = null;
+  let checkedPdf = pdfPath;
+  if (args.render) {
+    checkedPdf = `${out}.pdf`;
+    layout = await renderPdf(html, checkedPdf);
+  }
+  const pdf = await analyzePdf(await fs.readFile(checkedPdf));
   const report = buildReadinessReport({
-    sourceData, view, html, pdf, profile, tailoring, templateName, maxPages: 2, externalScores: args.external,
+    sourceData, view, html, pdf, layout, profile, tailoring, templateName, maxPages: 2, externalScores: args.external,
   });
 
   await fs.writeJson(`${out}.json`, report, { spaces: 2 });

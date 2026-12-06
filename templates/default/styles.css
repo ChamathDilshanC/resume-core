@@ -3,6 +3,15 @@
   margin: 12mm 15mm;
 }
 
+/* ATS text rules shared by every DevResume template (see docs/ats-readiness.md):
+   - every font size is a multiple of 0.75pt, i.e. a whole number of CSS pixels
+     (10.5pt = 14px, 11.25pt = 15px, 12.75pt = 17px, 15pt = 20px). At fractional
+     pixel sizes Chrome writes each character as its own PDF text run;
+   - kerning and ligatures are off and nothing is letter-spaced, so words stay
+     whole in one text run instead of splitting at kerning pairs;
+   - nothing is smaller than 10pt;
+   - bullets are a real "•" character, not a drawn list marker. */
+
 * {
   box-sizing: border-box;
 }
@@ -14,9 +23,12 @@ body {
 }
 
 body {
+  /* Carlito is the metric-compatible Calibri installed on the Linux CI runners. */
   font-family: Calibri, Carlito, Arial, "Helvetica Neue", Helvetica, sans-serif;
-  font-size: 10pt;
-  line-height: 1.4;
+  font-size: 10.5pt;
+  font-kerning: none;
+  font-feature-settings: "kern" 0, "liga" 0;
+  line-height: 1.35;
   color: #1a1a1a;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
@@ -33,14 +45,15 @@ a {
   break-inside: avoid;
 }
 
-/* Header */
+/* Header. Nothing here is positioned: Chrome paints positioned boxes after the
+   normal flow, which puts the name and contact lines at the END of page 1's
+   text layer, so parsers reading in stream order lose them. */
 .header {
-  position: relative;
   display: flex;
   align-items: flex-start;
   justify-content: center;
   text-align: center;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .header-main {
@@ -49,9 +62,8 @@ a {
 }
 
 .profile-photo {
-  position: absolute;
-  top: 0;
-  right: 0;
+  flex: 0 0 86px;
+  margin-left: 12px;
   width: 86px;
   height: 86px;
   border-radius: 50%;
@@ -62,7 +74,6 @@ a {
 .header .name {
   font-size: 15pt;
   font-weight: 700;
-  letter-spacing: 0.3px;
   margin: 0;
   color: #111827;
 }
@@ -76,22 +87,13 @@ a {
 }
 
 .header .contact {
-  font-size: 10pt;
+  font-size: 10.5pt;
   color: #1a1a1a;
   text-align: left;
 }
 
 .header .contact-links {
   margin-top: 2px;
-  text-align: center;
-}
-
-.header .contact span {
-  margin: 0 4px;
-}
-
-.header .contact span:first-child {
-  margin-left: 0;
 }
 
 .header .contact a {
@@ -100,7 +102,7 @@ a {
 
 /* Sections */
 .section {
-  margin-bottom: 13px;
+  margin-bottom: 11px;
 }
 
 /* Short sections (skills, certifications, ...) never split across pages:
@@ -112,25 +114,23 @@ a {
 }
 
 .section-title {
-  font-size: 12.5pt;
+  font-size: 12.75pt;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.3px;
   color: #111827;
   border-bottom: 1.4px solid #1a1a1a;
   padding-bottom: 3px;
-  margin: 0 0 7px;
+  margin: 0 0 6px;
 }
 
 .summary {
   margin: 0;
-  font-size: 10.2pt;
 }
 
 /* Work / Project items */
 .work-item,
 .project-item {
-  margin-bottom: 9px;
+  margin-bottom: 8px;
 }
 
 .item-header {
@@ -146,32 +146,29 @@ a {
 }
 
 .item-role {
-  font-size: 11pt;
+  font-size: 11.25pt;
   font-weight: 700;
   color: #111827;
 }
 
 .item-title {
-  font-size: 11pt;
+  font-size: 11.25pt;
   font-weight: 700;
   color: #1d4ed8;
 }
 
 .item-description {
-  font-size: 10.2pt;
   font-weight: 400;
   color: #1a1a1a;
 }
 
 .item-dates {
-  font-size: 9.8pt;
   font-weight: 400;
   color: #1a1a1a;
   white-space: nowrap;
 }
 
 .item-links {
-  font-size: 9.5pt;
   color: #1a1a1a;
   margin-top: 1px;
 }
@@ -180,32 +177,42 @@ a {
   font-weight: 600;
 }
 
+/* Bullets: a real "•" in the text layer, hanging like a list marker. */
+ul.highlights,
+ul.simple-list {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+}
+
 ul.highlights {
-  margin: 4px 0 0;
-  padding-left: 16px;
-  list-style: disc;
+  margin-top: 3px;
+}
+
+ul.highlights li,
+ul.simple-list li {
+  padding-left: 14px;
+  text-indent: -14px;
 }
 
 ul.highlights li {
   margin-bottom: 2px;
-  font-size: 10pt;
-}
-
-/* Simple lists: skills, certificates, education, references */
-ul.simple-list {
-  margin: 0;
-  padding-left: 16px;
-  list-style: disc;
 }
 
 ul.simple-list li {
-  font-size: 10pt;
-  margin-bottom: 4px;
+  margin-bottom: 3px;
+}
+
+ul.highlights li::before,
+ul.simple-list li::before {
+  content: "\2022";
+  display: inline-block;
+  width: 14px;
+  text-indent: 0;
 }
 
 .declaration p {
   margin: 0 0 8px;
-  font-size: 10pt;
   color: #1a1a1a;
 }
 

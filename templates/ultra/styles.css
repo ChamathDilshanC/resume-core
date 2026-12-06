@@ -3,6 +3,15 @@
   margin: 12mm 14mm;
 }
 
+/* ATS text rules shared by every DevResume template (see docs/ats-readiness.md):
+   - every font size is a multiple of 0.75pt, i.e. a whole number of CSS pixels
+     (10.5pt = 14px, 11.25pt = 15px, 17.25pt = 23px). At fractional pixel sizes
+     Chrome writes each character as its own PDF text run;
+   - kerning and ligatures are off and nothing is letter-spaced, so words stay
+     whole in one text run;
+   - nothing is smaller than 10pt;
+   - bullets are a real "•" character, not a drawn list marker. */
+
 * {
   box-sizing: border-box;
 }
@@ -14,9 +23,12 @@ body {
 }
 
 body {
-  font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
-  font-size: 9.8pt;
-  line-height: 1.42;
+  /* Liberation Sans is the metric-compatible Arial installed on the Linux CI runners. */
+  font-family: Arial, "Liberation Sans", Arimo, "Helvetica Neue", Helvetica, sans-serif;
+  font-size: 10.5pt;
+  font-kerning: none;
+  font-feature-settings: "kern" 0, "liga" 0;
+  line-height: 1.38;
   color: #1f2328;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
@@ -40,13 +52,8 @@ a {
   align-items: center;
   gap: 14px;
   border-bottom: 2.6px solid #0b57a4;
-  padding-bottom: 9px;
+  padding-bottom: 8px;
   margin-bottom: 4px;
-}
-
-.header::after {
-  content: "";
-  display: block;
 }
 
 .header-main {
@@ -63,41 +70,37 @@ a {
 }
 
 .header .name {
-  font-size: 17pt;
-  font-weight: 800;
-  letter-spacing: 0.6px;
+  font-size: 17.25pt;
+  font-weight: 700;
   margin: 0;
   color: #16202c;
 }
 
 .header .label {
-  font-size: 10.5pt;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 1.6px;
   color: #0b57a4;
-  margin: 3px 0 6px;
+  margin: 3px 0 5px;
 }
 
 .header .contact {
-  font-size: 9.3pt;
   color: #3c4652;
   margin: 0 0 2px;
 }
 
 .header .contact .sep {
-  margin-left: 5px;
+  margin-left: 4px;
 }
 
 /* Thin second rule below the thick accent rule */
 .header + .section {
   border-top: 1px solid #c9d5e4;
-  padding-top: 9px;
+  padding-top: 8px;
 }
 
 /* Sections */
 .section {
-  margin-bottom: 12px;
+  margin-bottom: 11px;
 }
 
 /* Short sections (skills, certifications, ...) never split across pages:
@@ -109,10 +112,9 @@ a {
 }
 
 .section-title {
-  font-size: 10.5pt;
-  font-weight: 800;
+  font-size: 11.25pt;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 1.5px;
   color: #0b57a4;
   border-bottom: 1px solid #c9d5e4;
   padding-bottom: 2.5px;
@@ -121,13 +123,12 @@ a {
 
 .summary {
   margin: 0;
-  font-size: 10pt;
 }
 
 /* Work / Project items */
 .work-item,
 .project-item {
-  margin-bottom: 8px;
+  margin-bottom: 7px;
 }
 
 .item-header {
@@ -143,32 +144,28 @@ a {
 }
 
 .item-role {
-  font-size: 10.6pt;
+  font-size: 11.25pt;
   font-weight: 700;
   color: #16202c;
 }
 
 .item-title {
-  font-size: 10.2pt;
   font-weight: 700;
   color: #0b57a4;
 }
 
 .item-description {
-  font-size: 9.8pt;
   font-weight: 400;
   color: #1f2328;
 }
 
 .item-dates {
-  font-size: 9.3pt;
   font-weight: 700;
   color: #3c4652;
   white-space: nowrap;
 }
 
 .item-links {
-  font-size: 9.2pt;
   color: #3c4652;
   margin-top: 1px;
 }
@@ -177,40 +174,43 @@ a {
   font-weight: 700;
 }
 
+/* Bullets: a real "•" in the text layer, hanging like a list marker. */
+ul.highlights,
+ul.simple-list {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+}
+
 ul.highlights {
-  margin: 3px 0 0;
-  padding-left: 15px;
-  list-style: disc;
+  margin-top: 3px;
+}
+
+ul.highlights li,
+ul.simple-list li {
+  padding-left: 13px;
+  text-indent: -13px;
 }
 
 ul.highlights li {
   margin-bottom: 2px;
-  font-size: 9.8pt;
-}
-
-ul.highlights li::marker {
-  color: #0b57a4;
-}
-
-/* Simple lists: skills, certificates, education, references */
-ul.simple-list {
-  margin: 0;
-  padding-left: 15px;
-  list-style: disc;
 }
 
 ul.simple-list li {
-  font-size: 9.8pt;
   margin-bottom: 3px;
 }
 
-ul.simple-list li::marker {
+ul.highlights li::before,
+ul.simple-list li::before {
+  content: "\2022";
+  display: inline-block;
+  width: 13px;
+  text-indent: 0;
   color: #0b57a4;
 }
 
 .declaration p {
   margin: 0 0 8px;
-  font-size: 9.8pt;
   color: #1f2328;
 }
 

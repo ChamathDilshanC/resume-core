@@ -13,13 +13,13 @@
       <p class="label">{{basics.label}}</p>
       <p class="contact">
         {{#if basics.location.city}}<span>{{basics.location.city}}{{#if basics.location.countryCode}}, {{countryName basics.location.countryCode}}{{/if}}</span>{{/if}}
-        {{#if basics.phone}}<span class="sep">&bull; {{basics.phone}}</span>{{/if}}
-        {{#if basics.email}}<span class="sep">&bull; {{basics.email}}</span>{{/if}}
+        {{#if basics.phone}}<span class="sep">| <a href="tel:{{basics.phone}}">{{basics.phone}}</a></span>{{/if}}
+        {{#if basics.email}}<span class="sep">| <a href="mailto:{{basics.email}}">{{basics.email}}</a></span>{{/if}}
       </p>
       <p class="contact">
         {{#if basics.url}}<span>Portfolio: <a href="{{basics.url}}">{{stripProtocol basics.url}}</a></span>{{/if}}
         {{#each basics.profiles}}
-          <span class="sep">&bull; {{this.network}}: {{#if this.url}}<a href="{{this.url}}">{{this.username}}</a>{{else}}{{this.username}}{{/if}}</span>
+          <span class="sep">| {{this.network}}: {{#if this.url}}<a href="{{this.url}}">{{stripProtocol this.url}}</a>{{else}}{{this.username}}{{/if}}</span>
         {{/each}}
       </p>
     </div>
@@ -40,7 +40,7 @@
       {{#if @first}}<h2 class="section-title">Work Experience</h2>{{/if}}
       <div class="item-header">
         <h3 class="item-heading"><span class="item-role">{{this.position}}</span>{{#if this.name}} <span class="item-title">&mdash; {{#if this.url}}<a href="{{this.url}}">{{this.name}}</a>{{else}}{{this.name}}{{/if}}</span>{{/if}}</h3>
-        {{#if this.startDate}}<span class="item-dates">{{dateRange this.startDate this.endDate}}</span>{{/if}}
+        {{#if this.startDate}}<span class="item-dates">&nbsp;{{dateRange this.startDate this.endDate}}</span>{{/if}}
       </div>
       {{#if this.highlights.length}}
       <ul class="highlights">
@@ -71,7 +71,7 @@
     <div class="project-item">
       {{#if @first}}<h2 class="section-title">Projects</h2>{{/if}}
       <div class="item-header">
-        <h3 class="item-heading"><span class="item-role">{{this.name}}</span>{{#if this.description}} <span class="item-description">&mdash; {{this.description}}</span>{{/if}}</h3>
+        <h3 class="item-heading"><span class="item-role">{{projectTitle this.name}}</span>{{#if this.description}} <span class="item-description">&mdash; {{this.description}}</span>{{/if}}</h3>
       </div>
       {{#if this.links.length}}
       <div class="item-links">Project Link{{#if (gt this.links.length 1)}}s{{/if}}:
@@ -112,6 +112,8 @@
   </div>
   {{/if}}
 
+  {{!-- References carry other people's phone numbers: print them only when the owner opts in. --}}
+  {{#if basics.includeReferences}}
   {{#if references.length}}
   <div class="section section-atomic">
     <h2 class="section-title">References</h2>
@@ -121,6 +123,7 @@
       {{/each}}
     </ul>
   </div>
+  {{/if}}
   {{/if}}
 
   {{#unless basics.hideDeclaration}}

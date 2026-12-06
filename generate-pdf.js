@@ -5,6 +5,7 @@ const puppeteer = require("puppeteer");
 const pdfParse = require("pdf-parse");
 const { validateResume } = require("./scripts/lib/resume-validation");
 const { prepareResumeView } = require("./scripts/lib/resume-view");
+const { atsText, projectTitle, stripProtocol } = require("./scripts/lib/text-format");
 const {
   analyzePdf,
   buildReadinessReport,
@@ -69,36 +70,18 @@ Handlebars.registerHelper("dateRange", function (startDate, endDate) {
 });
 
 Handlebars.registerHelper("stripProtocol", function (url) {
-  return (url || "").replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  return stripProtocol(url);
 });
 
-// Rendering-only ATS typo normalization: never overwrite resume.json or
-// presentation of other templates' saved source data.
-const ATS_TEXT_CORRECTIONS = {
-  Teraform: "Terraform",
-  Superbase: "Supabase",
-  projekts: "projects",
-};
-
+// Rendering-only ATS typo normalization (scripts/lib/text-format.js): never
+// overwrites resume.json or other templates' saved source data.
 Handlebars.registerHelper("atsText", function (value) {
-  let text = String(value || "");
-  for (const [incorrect, corrected] of Object.entries(ATS_TEXT_CORRECTIONS)) {
-    text = text.replace(new RegExp(`\\b${incorrect}\\b`, "gi"), corrected);
-  }
-  return text;
+  return atsText(value);
 });
 
-// Project names often come straight from a GitHub repository slug
-// ("AutoML-Lab-Automated-Model-Training-Pipeline", "Main-DocMind-AI"). ATS
-// keyword matching and recruiters both read words, so print the slug as words
-// and drop a leading or trailing "Main" repository marker.
+// Repository-slug project names print as words (see scripts/lib/text-format.js).
 Handlebars.registerHelper("projectTitle", function (value) {
-  const raw = String(value || "").trim();
-  if (!/^[\w.]+([-_][\w.]+)+$/.test(raw)) return raw;
-  const words = raw.split(/[-_]+/).filter(Boolean);
-  while (words.length > 1 && /^main$/i.test(words[0])) words.shift();
-  while (words.length > 1 && /^main$/i.test(words[words.length - 1])) words.pop();
-  return words.join(" ");
+  return projectTitle(value);
 });
 
 // ATS wants "City, Country" spelled out, but resume.json stores ISO codes.
@@ -198,6 +181,41 @@ async function renderResumeHtml(view, templateName) {
   );
 }
 
+const PDF_MARGIN = { top: "12mm", bottom: "12mm", left: "15mm", right: "15mm" };
+// A4 width (210mm) minus the left and right margins, in CSS pixels.
+const PRINT_CONTENT_WIDTH_PX = Math.floor(((210 - 15 - 15) / 25.4) * 96);
+
+// Runs in the page, laid out at the print width: finds text that would be cut
+// off or hidden in the PDF. Returns plain data only.
+function measurePrintLayout() {
+  const describe = (element) => {
+    const text = (element.innerText || element.textContent || "").replace(/\s+/g, " ").trim();
+    return `${element.tagName.toLowerCase()}${element.className ? `.${String(element.className).split(/\s+/)[0]}` : ""}: ${text.slice(0, 60)}`;
+  };
+  const bodyRight = document.body.getBoundingClientRect().right;
+  const overflowing = [];
+  const clipped = [];
+  const hidden = [];
+  for (const element of document.body.querySelectorAll("*")) {
+    const style = getComputedStyle(element);
+    const hasOwnText = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim());
+    const rect = element.getBoundingClientRect();
+    if (hasOwnText && rect.width > 0 && rect.right > bodyRight + 1) overflowing.push(describe(element));
+    if (hasOwnText && /hidden|clip/.test(style.overflowX + style.overflowY) && (element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1)) {
+      clipped.push(describe(element));
+    }
+    // Text a reader cannot see but a parser can read (white-on-white, zero
+    // size, transparent): never acceptable on a resume.
+    if (hasOwnText && (style.visibility === "hidden" || Number(style.opacity) === 0 || parseFloat(style.fontSize) < 4 ||
+        style.color === "rgb(255, 255, 255)" || style.color === "rgba(0, 0, 0, 0)")) {
+      hidden.push(describe(element));
+    }
+  }
+  return { overflowing, clipped, hidden };
+}
+
+// Renders the PDF and returns layout facts measured in the same page:
+// { overflowing, clipped, hidden } lists of element descriptions.
 async function renderPdf(html, outputPath) {
   const browser = await puppeteer.launch({
     headless: true,
@@ -205,13 +223,17 @@ async function renderPdf(html, outputPath) {
   });
   try {
     const page = await browser.newPage();
+    await page.emulateMediaType("print");
+    await page.setViewport({ width: PRINT_CONTENT_WIDTH_PX, height: 1123 });
     await page.setContent(html, { waitUntil: "networkidle0" });
+    const layout = await page.evaluate(measurePrintLayout);
     await page.pdf({
       path: outputPath,
       format: "A4",
       printBackground: true,
-      margin: { top: "12mm", bottom: "12mm", left: "15mm", right: "15mm" },
+      margin: PDF_MARGIN,
     });
+    return layout;
   } finally {
     await browser.close();
   }
@@ -220,9 +242,9 @@ async function renderPdf(html, outputPath) {
 // Writes ats-report.json / ats-report.md beside the PDF. Only the score and
 // check statuses reach the console: resume-core is public, so its workflow
 // logs must not contain resume content.
-async function writeReadinessReport({ sourceData, view, html, pdfBuffer, profile, tailoring, templateName }) {
+async function writeReadinessReport({ sourceData, view, html, pdfBuffer, layout, profile, tailoring, templateName }) {
   const pdf = await analyzePdf(pdfBuffer);
-  const report = buildReadinessReport({ sourceData, view, html, pdf, profile, tailoring, templateName, maxPages: 2 });
+  const report = buildReadinessReport({ sourceData, view, html, pdf, layout, profile, tailoring, templateName, maxPages: 2 });
   await fs.writeJson(OUTPUT_REPORT_JSON_PATH, report, { spaces: 2 });
   await fs.writeFile(OUTPUT_REPORT_MD_PATH, formatReportMarkdown(report), "utf8");
   console.log(formatReportSummary(report));
@@ -248,7 +270,7 @@ async function generateResumePdf() {
   }
 
   const html = await renderResumeHtml(resumeData, templateName);
-  await renderPdf(html, OUTPUT_PDF_PATH);
+  const layout = await renderPdf(html, OUTPUT_PDF_PATH);
 
   const pdfBuffer = await fs.readFile(OUTPUT_PDF_PATH);
   const parsedPdf = await pdfParse(pdfBuffer);
@@ -265,7 +287,7 @@ async function generateResumePdf() {
 
   // Advisory: a report failure must never block delivery of a valid PDF.
   try {
-    await writeReadinessReport({ sourceData, view: resumeData, html, pdfBuffer, profile, tailoring, templateName });
+    await writeReadinessReport({ sourceData, view: resumeData, html, pdfBuffer, layout, profile, tailoring, templateName });
   } catch (error) {
     console.warn(`ATS readiness report skipped: ${error.message}`);
   }

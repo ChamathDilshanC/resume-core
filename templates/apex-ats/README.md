@@ -12,7 +12,9 @@ the existing generator with `resume.json.template`. No workflow changes are need
 
 ## Design and content
 
-- Arial/Helvetica/sans-serif, 26pt name, 10pt body, restrained blue headings.
+- Arial (Liberation Sans on Linux CI), 26.25pt name, 10.5pt body, 11.25pt restrained blue headings.
+  Every size is a whole number of CSS pixels and kerning is off, so Chrome writes whole
+  words as single PDF text runs; bullets are a real "•" character (docs/ats-readiness.md).
 - A4 with 12mm vertical and 15mm horizontal margins; matching screen measure.
 - DOM and visual order: name, headline, contacts, summary, skills, experience,
   projects, education, certifications, references, optional existing declaration.

@@ -46,3 +46,36 @@ test("tailoring never adds content and never prints excluded projects", () => {
     for (const tech of project.technologies) assert.ok(savedTech.has(tech), `invented technology: ${tech}`);
   }
 });
+
+test("job descriptions are split into required, preferred and merely mentioned skills", () => {
+  const { parseJobDescription } = require("./ats-optimize");
+  const posting = [
+    "About the team",
+    "We run Kafka at scale.",
+    "What we're looking for:",
+    "- 3-5 years building Python services",
+    "- Strong experience with Terraform",
+    "Nice to have",
+    "- Kubernetes",
+    "- Exposure to Go is a plus",
+    "Responsibilities",
+    "- Must have hands-on experience with Docker",
+  ].join("\n");
+  const parsed = parseJobDescription(posting);
+  const importance = Object.fromEntries(parsed.terms.map((entry) => [entry.term, entry.importance]));
+  assert.equal(importance.Python, "required");
+  assert.equal(importance.Terraform, "required");
+  assert.equal(importance.Kubernetes, "preferred");
+  assert.equal(importance.Go, "preferred");
+  assert.equal(importance.Kafka, "mentioned");
+  assert.equal(importance.Docker, "required", "an inline 'must have' overrides a neutral section");
+  assert.equal(parsed.experienceYears, 3);
+});
+
+test("required job-description terms outweigh preferred ones", () => {
+  const profile = buildTargetProfile({ jobDescription: "Requirements:\n- Terraform\nPreferred:\n- Kubernetes" });
+  const weight = Object.fromEntries(profile.terms.map((entry) => [entry.term, entry.weight]));
+  assert.ok(weight.Terraform > weight.Kubernetes);
+  assert.equal(profile.terms[0].term, "Terraform");
+  assert.equal(profile.experienceYears, null);
+});

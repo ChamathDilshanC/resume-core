@@ -7,6 +7,8 @@
   "scripts": {
     "generate": "node generate-pdf.js",
     "ats-report": "node scripts/ats-report.js",
+    "verify:templates": "node scripts/verify-templates.js",
+    "verify:extraction": "python scripts/verify-pdf-extraction.py ats-verification --png",
     "fetch-repo-data": "node scripts/fetch-repo-data.js",
     "generate-bullets": "node scripts/generate-bullets.js",
     "merge-project": "node scripts/merge-project.js",
