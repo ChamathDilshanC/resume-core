@@ -34,6 +34,11 @@ function prepareResumeView(sourceData, env = {}) {
     ...(targetCompany ? { targetCompany } : {}),
     ...(jobDescription ? { jobDescription } : {}),
   };
+  // Without a target role the CV is general-purpose, so the closing
+  // declaration is left out unless the user explicitly asked for it.
+  if (typeof basics.hideDeclaration !== "boolean") {
+    basics.hideDeclaration = !String(basics.label || "").trim();
+  }
 
   const profile = buildTargetProfile({ jobDescription, targetRole: basics.label });
   const { projects, tailoring } = tailorProjects(sourceData.projects, profile, {
