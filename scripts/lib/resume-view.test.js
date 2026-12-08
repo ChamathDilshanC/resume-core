@@ -49,3 +49,20 @@ test("a CV without a target role hides the declaration unless asked for it", () 
   delete tailored.basics.hideDeclaration;
   assert.equal(prepareResumeView(tailored, {}).view.basics.hideDeclaration, false);
 });
+
+test("education subject results drop blank rows and render in every template", async () => {
+  const { renderResumeHtml } = require("../../generate-pdf");
+  const withResults = {
+    ...fixture,
+    education: [{
+      institution: "Example College", area: "Commerce", studyType: "GCE Advanced Level", endDate: "2022",
+      results: [{ subject: " ", grade: "A" }, { subject: "Accounting", grade: "B" }, { subject: "Economics", grade: "C" }, { subject: "Business Studies", grade: "" }],
+    }],
+  };
+  for (const name of ["apex-ats", "clarity-ats", "default", "iconic", "signal-ats", "ultra"]) {
+    const { view } = prepareResumeView({ ...withResults, template: name }, {});
+    assert.deepEqual(view.education[0].results.map((row) => row.subject), ["Accounting", "Economics", "Business Studies"]);
+    const html = await renderResumeHtml({ ...view, basics: { ...view.basics, image: "" } }, name);
+    assert.match(html, /Results: Accounting \(B\), Economics \(C\), Business Studies</, name);
+  }
+});

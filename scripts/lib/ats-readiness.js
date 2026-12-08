@@ -237,8 +237,13 @@ function savedLocations(sourceData, term) {
       project.evidence?.problem, project.evidence?.contribution, project.evidence?.result);
   }
   for (const cert of sourceData.certificates || []) add("Certifications", cert.name);
-  for (const edu of sourceData.education || []) add("Education", edu.area, edu.studyType, edu.courses);
+  for (const edu of sourceData.education || []) add("Education", edu.area, edu.studyType, edu.courses, resultSubjects(edu));
   return places;
+}
+
+// Subject names from an education entry's graded results (e.g. GCE A/L).
+function resultSubjects(edu) {
+  return (edu.results || []).map((result) => result && result.subject).filter(Boolean);
 }
 
 // Text that shows a skill being used: roles, projects (saved, including their
@@ -249,7 +254,7 @@ function evidenceText(sourceData) {
   for (const work of sourceData.work || []) parts.push(work.position, work.summary, ...(work.highlights || []));
   for (const project of sourceData.projects || []) parts.push(projectText(project), project.description);
   for (const cert of sourceData.certificates || []) parts.push(cert.name, cert.issuer);
-  for (const edu of sourceData.education || []) parts.push(edu.area, edu.studyType, ...(edu.courses || []));
+  for (const edu of sourceData.education || []) parts.push(edu.area, edu.studyType, ...(edu.courses || []), ...resultSubjects(edu));
   return parts.filter(Boolean).join("\n");
 }
 

@@ -93,6 +93,7 @@
       </div>
       {{#if score}}<p>Score: {{score}}</p>{{/if}}
       {{#if courses.length}}<p>Courses: {{joinList courses}}</p>{{/if}}
+      {{#if results.length}}<p>Results: {{#each results}}{{#unless @first}}, {{/unless}}{{subject}}{{#if grade}} ({{grade}}){{/if}}{{/each}}</p>{{/if}}
     </article>
     {{/each}}
   </section>

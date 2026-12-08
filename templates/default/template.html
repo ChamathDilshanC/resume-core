@@ -108,7 +108,7 @@
     <h2 class="section-title">Education</h2>
     <ul class="simple-list">
       {{#each education}}
-      <li>{{this.studyType}}{{#if this.area}} in {{this.area}}{{/if}} | {{this.institution}}{{#if (dateRange this.startDate this.endDate)}} | {{dateRange this.startDate this.endDate}}{{/if}}</li>
+      <li>{{this.studyType}}{{#if this.area}} in {{this.area}}{{/if}} | {{this.institution}}{{#if (dateRange this.startDate this.endDate)}} | {{dateRange this.startDate this.endDate}}{{/if}}{{#if this.results.length}}<br />Results: {{#each results}}{{#unless @first}}, {{/unless}}{{subject}}{{#if grade}} ({{grade}}){{/if}}{{/each}}{{/if}}</li>
       {{/each}}
     </ul>
   </div>
