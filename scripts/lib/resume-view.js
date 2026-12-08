@@ -11,6 +11,16 @@ function templateNameFor(sourceData, env = {}) {
   return sourceData.template || env.RESUME_TEMPLATE || DEFAULT_TEMPLATE;
 }
 
+// Drops subject-result rows with no subject so templates can join the rest
+// with ", " without stray separators.
+function withCleanResults(edu) {
+  if (!Array.isArray(edu?.results)) return edu;
+  const results = edu.results
+    .map((row) => ({ subject: String(row?.subject || "").trim(), grade: String(row?.grade || "").trim() }))
+    .filter((row) => row.subject);
+  return { ...edu, results };
+}
+
 // env: { TARGET_ROLE, TARGET_COMPANY, JOB_DESCRIPTION, RESUME_TEMPLATE }
 // Returns { view, templateName, profile, tailoring }.
 function prepareResumeView(sourceData, env = {}) {
@@ -34,6 +44,11 @@ function prepareResumeView(sourceData, env = {}) {
     ...(targetCompany ? { targetCompany } : {}),
     ...(jobDescription ? { jobDescription } : {}),
   };
+  // Without a target role the CV is general-purpose, so the closing
+  // declaration is left out unless the user explicitly asked for it.
+  if (typeof basics.hideDeclaration !== "boolean") {
+    basics.hideDeclaration = !String(basics.label || "").trim();
+  }
 
   const profile = buildTargetProfile({ jobDescription, targetRole: basics.label });
   const { projects, tailoring } = tailorProjects(sourceData.projects, profile, {
@@ -47,6 +62,7 @@ function prepareResumeView(sourceData, env = {}) {
     ...sourceData,
     basics,
     projects,
+    education: (sourceData.education || []).map(withCleanResults),
     references: signal && resumeFormat.includeReferences !== true ? [] : sourceData.references,
   };
   return { view, templateName, profile, tailoring };

@@ -10,7 +10,7 @@
   <header class="header">
     <div class="header-main">
       <h1 class="name">{{basics.name}}</h1>
-      <p class="label">{{basics.label}}</p>
+      {{#if basics.label}}<p class="label">{{basics.label}}</p>{{/if}}
       <p class="contact">
         {{#if basics.location.city}}<span>{{basics.location.city}}{{#if basics.location.countryCode}}, {{countryName basics.location.countryCode}}{{/if}}</span>{{/if}}
         {{#if basics.phone}}<span class="sep">| <a href="tel:{{basics.phone}}">{{basics.phone}}</a></span>{{/if}}
@@ -106,7 +106,7 @@
     <h2 class="section-title">Education</h2>
     <ul class="simple-list">
       {{#each education}}
-      <li>{{this.studyType}}{{#if this.area}} in {{this.area}}{{/if}} | {{this.institution}}{{#if (dateRange this.startDate this.endDate)}} | {{dateRange this.startDate this.endDate}}{{/if}}</li>
+      <li>{{this.studyType}}{{#if this.area}} in {{this.area}}{{/if}} | {{this.institution}}{{#if (dateRange this.startDate this.endDate)}} | {{dateRange this.startDate this.endDate}}{{/if}}{{#if this.results.length}}<br />Results: {{#each results}}{{#unless @first}}, {{/unless}}{{subject}}{{#if grade}} ({{grade}}){{/if}}{{/each}}{{/if}}</li>
       {{/each}}
     </ul>
   </div>

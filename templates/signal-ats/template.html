@@ -100,6 +100,7 @@
       </div>
       {{#if score}}<p class="scope">Score: {{score}}</p>{{/if}}
       {{#if courses.length}}<p class="scope">Courses: {{joinList courses}}</p>{{/if}}
+      {{#if results.length}}<p class="scope">Results: {{#each results}}{{#unless @first}}, {{/unless}}{{subject}}{{#if grade}} ({{grade}}){{/if}}{{/each}}</p>{{/if}}
     </article>
     {{/each}}
   </section>

@@ -37,3 +37,32 @@ test("other templates print every included project in full", () => {
   assert.equal(view.projects[1].description, "Infrastructure playground.");
   assert.equal(view.references.length, 1);
 });
+
+test("a CV without a target role hides the declaration unless asked for it", () => {
+  const general = { ...fixture, basics: { ...fixture.basics, label: "" } };
+  delete general.basics.hideDeclaration;
+  assert.equal(prepareResumeView(general, {}).view.basics.hideDeclaration, true);
+  assert.equal(prepareResumeView({ ...general, basics: { ...general.basics, hideDeclaration: false } }, {}).view.basics.hideDeclaration, false);
+  // A JobMail target role turns the general CV into a tailored one again.
+  assert.equal(prepareResumeView(general, { TARGET_ROLE: "Platform Engineer" }).view.basics.hideDeclaration, false);
+  const tailored = { ...fixture, basics: { ...fixture.basics, label: "DevOps Engineer" } };
+  delete tailored.basics.hideDeclaration;
+  assert.equal(prepareResumeView(tailored, {}).view.basics.hideDeclaration, false);
+});
+
+test("education subject results drop blank rows and render in every template", async () => {
+  const { renderResumeHtml } = require("../../generate-pdf");
+  const withResults = {
+    ...fixture,
+    education: [{
+      institution: "Example College", area: "Commerce", studyType: "GCE Advanced Level", endDate: "2022",
+      results: [{ subject: " ", grade: "A" }, { subject: "Accounting", grade: "B" }, { subject: "Economics", grade: "C" }, { subject: "Business Studies", grade: "" }],
+    }],
+  };
+  for (const name of ["apex-ats", "clarity-ats", "default", "iconic", "signal-ats", "ultra"]) {
+    const { view } = prepareResumeView({ ...withResults, template: name }, {});
+    assert.deepEqual(view.education[0].results.map((row) => row.subject), ["Accounting", "Economics", "Business Studies"]);
+    const html = await renderResumeHtml({ ...view, basics: { ...view.basics, image: "" } }, name);
+    assert.match(html, /Results: Accounting \(B\), Economics \(C\), Business Studies</, name);
+  }
+});
