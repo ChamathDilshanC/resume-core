@@ -149,6 +149,7 @@ function defaultSleep(milliseconds) {
 
 async function postMultipart({
   url,
+  method = "POST",
   createForm,
   service,
   secrets = [],
@@ -168,7 +169,7 @@ async function postMultipart({
 
     try {
       response = await fetchImpl(url, {
-        method: "POST",
+        method,
         body: createForm(),
         signal: controller.signal,
       });

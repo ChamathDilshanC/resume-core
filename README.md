@@ -119,6 +119,7 @@ scripts/
   send-telegram.js                 Sends resume.pdf and optional images through the Telegram Bot API
   send-discord.js                  Sends resume.pdf and optional images through a Discord webhook
   send-deliveries.js               Runs both notification channels independently and reports each result
+  discord-cv.js                    Discord CV bot worker: opens the sealed request, renders, edits the bot reply with the PDF
   discover-projects.js             Scans your repos and auto-tags untracked meta-repos with resume-project
   ats-report.js                    ATS readiness report for an existing PDF (optional job description, external scores)
   verify-templates.js              Renders one resume through all six templates and checks every PDF (no delivery)
@@ -129,11 +130,13 @@ scripts/
   lib/ats-readiness.js             PDF + content checks behind ats-report.md / ats-report.json
   lib/text-format.js               Project-title, URL and typo helpers shared by templates and checks
   lib/page-fit.js                  Keeps any template within two pages by leaving out low-priority project bullets
+  lib/discord-relay.js             AES-256-GCM sealed hand-off from resume-admin's Discord endpoint (DISCORD_RELAY_KEY)
 .github/workflows/
   update-resume.yml                Flow A: repository_dispatch -> AI -> merge -> PDF -> upload to Drive
   update-work-experience.yml       Flow B: issues:opened -> AI -> merge -> PDF -> upload to Drive -> close issue
   regenerate-pdf.yml               workflow_dispatch: re-render the PDF + re-upload (used by resume-admin)
   generate-jobmail-resume.yml      workflow_dispatch: transient tailored PDF artifact (used by JobMail)
+  generate-discord-resume.yml      workflow_dispatch: Discord /cv request -> PDF straight back to Discord (no artifact)
   discover-projects.yml            Daily + workflow_dispatch: runs discover-projects.js
   sync-drive-mockups.yml           workflow_dispatch: runs sync-drive-folders.js (used by resume-admin)
   verify-ats.yml                   Pull requests + main: tests and renders the FICTIONAL sample resume on Linux; no secrets, no delivery
@@ -167,6 +170,33 @@ the bullets that fill each project's bullet limit, and the order of each Tech
 line are chosen by relevance to the posting. Tailoring only selects and orders
 saved content; it never writes or adds text. See
 [ATS readiness and tailoring](docs/ats-readiness.md).
+
+## Discord CV bot workflow
+
+`generate-discord-resume.yml` serves the Discord CV bot. resume-admin's
+`/api/discord/interactions` answers `/cv` (and **Apps → Generate tailored CV**
+on a job post) and dispatches this workflow with two inputs: an opaque
+`request_id` and a `payload` sealed with AES-256-GCM.
+
+The payload is sealed because this repository is public. Anyone can read its
+dispatch inputs and run logs, so the Discord interaction token, role, company
+and job description never appear in clear text.
+
+`scripts/discord-cv.js` then:
+
+1. Opens and validates the payload: expiry, matching run ID, template allowlist.
+2. Runs `generate-pdf.js` with `TARGET_ROLE`, `TARGET_COMPANY`,
+   `JOB_DESCRIPTION` and `RESUME_TEMPLATE_OVERRIDE`. Its stdout is discarded
+   because the display name contains the role.
+3. Edits the bot's original reply so it carries the PDF.
+
+No artifact is uploaded, and `resume-data` and the Drive PDF are never
+changed. If an earlier step fails, a fallback step edits the reply with a
+link to the run.
+
+Setup needs one Actions secret, `DISCORD_RELAY_KEY`, with the same value as in
+resume-admin's Vercel settings. See resume-admin's `docs/discord-cv-bot.md`
+for the full architecture and the Discord application setup.
 
 ## One-time setup
 
