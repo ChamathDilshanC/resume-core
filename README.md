@@ -183,7 +183,7 @@ dispatch inputs and run logs, so the Discord interaction token, role, company
 and job description never appear in clear text.
 
 ```mermaid
-flowchart LR
+flowchart TB
     A["resume-admin<br/>/api/discord/interactions"] -->|"workflow_dispatch<br/>request_id + sealed payload"| B["generate-discord-resume.yml"]
     R[("resume-data")] -->|checkout| B
     B --> C["discord-cv.js<br/>open + validate"]
