@@ -182,6 +182,20 @@ The payload is sealed because this repository is public. Anyone can read its
 dispatch inputs and run logs, so the Discord interaction token, role, company
 and job description never appear in clear text.
 
+```mermaid
+flowchart TB
+    A["resume-admin<br/>/api/discord/interactions"] -->|"workflow_dispatch<br/>request_id + sealed payload"| B["generate-discord-resume.yml"]
+    R[("resume-data")] -->|checkout| B
+    B --> C["discord-cv.js<br/>open + validate"]
+    C --> G["generate-pdf.js<br/>TARGET_ROLE · TARGET_COMPANY<br/>JOB_DESCRIPTION · RESUME_TEMPLATE_OVERRIDE"]
+    G -->|"PATCH @original + resume.pdf"| D(["Discord reply"])
+    C -.->|"failure: redacted reason + run link"| D
+
+    style B fill:#eff6ff,stroke:#1d4ed8,color:#111827
+    style R fill:#fef2f2,stroke:#dc2626,color:#111827
+    style D fill:#eef0ff,stroke:#5865f2,color:#111827
+```
+
 `scripts/discord-cv.js` then:
 
 1. Opens and validates the payload: expiry, matching run ID, template allowlist.
