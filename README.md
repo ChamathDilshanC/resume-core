@@ -204,6 +204,12 @@ flowchart TB
    because the display name contains the role.
 3. Edits the bot's original reply so it carries the PDF.
 
+Discord requests run with `TARGET_EXPLICIT=true`, so the request is taken as
+given. A blank role means no headline. A blank company means the generic
+declaration wording. `DECLARATION` (`show`, `hide` or blank for auto) decides
+the declaration. Only the `use_saved` option falls back to the saved role and
+company. JobMail and the normal pipeline keep using the saved values for blanks.
+
 No artifact is uploaded, and `resume-data` and the Drive PDF are never
 changed. If an earlier step fails, a fallback step edits the reply with a
 link to the run.

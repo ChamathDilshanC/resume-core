@@ -23,7 +23,22 @@ function withCleanResults(edu) {
   return { ...edu, results };
 }
 
-// env: { TARGET_ROLE, TARGET_COMPANY, JOB_DESCRIPTION, RESUME_TEMPLATE, RESUME_TEMPLATE_OVERRIDE }
+// "show" / "hide" force the closing declaration; anything else means auto:
+// shown with a target role, hidden for a general-purpose CV.
+function declarationHidden(choice, role) {
+  if (choice === "show") return false;
+  if (choice === "hide") return true;
+  return !role;
+}
+
+// env: { TARGET_ROLE, TARGET_COMPANY, JOB_DESCRIPTION, RESUME_TEMPLATE, RESUME_TEMPLATE_OVERRIDE,
+//        TARGET_EXPLICIT, DECLARATION }
+//
+// By default (JobMail) a blank TARGET_ROLE / TARGET_COMPANY keeps the saved
+// values. With TARGET_EXPLICIT=true (Discord /cv) the request is the whole
+// truth: a blank role means no headline, a blank company means the generic
+// "your esteemed organization" declaration, and DECLARATION decides the
+// declaration instead of the saved checkbox.
 // Returns { view, templateName, profile, tailoring }.
 function prepareResumeView(sourceData, env = {}) {
   const templateName = templateNameFor(sourceData, env);
@@ -40,12 +55,21 @@ function prepareResumeView(sourceData, env = {}) {
   const targetRole = String(env.TARGET_ROLE || "").trim();
   const targetCompany = String(env.TARGET_COMPANY || "").trim();
   const jobDescription = String(env.JOB_DESCRIPTION || "").trim();
-  const basics = {
-    ...(sourceData.basics || {}),
-    ...(targetRole ? { label: targetRole } : {}),
-    ...(targetCompany ? { targetCompany } : {}),
-    ...(jobDescription ? { jobDescription } : {}),
-  };
+  const explicit = env.TARGET_EXPLICIT === "true";
+  const basics = explicit
+    ? {
+        ...(sourceData.basics || {}),
+        label: targetRole,
+        targetCompany,
+        ...(jobDescription ? { jobDescription } : {}),
+        hideDeclaration: declarationHidden(String(env.DECLARATION || ""), targetRole),
+      }
+    : {
+        ...(sourceData.basics || {}),
+        ...(targetRole ? { label: targetRole } : {}),
+        ...(targetCompany ? { targetCompany } : {}),
+        ...(jobDescription ? { jobDescription } : {}),
+      };
   // Without a target role the CV is general-purpose, so the closing
   // declaration is left out unless the user explicitly asked for it.
   if (typeof basics.hideDeclaration !== "boolean") {

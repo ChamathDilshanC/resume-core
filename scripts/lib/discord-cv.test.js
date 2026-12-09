@@ -4,8 +4,8 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { sealRelayPayload, openRelayPayload, validateRelayRequest } = require("./discord-relay");
-const { runDiscordCv, reportFailure, describeTarget } = require("../discord-cv");
-const { templateNameFor } = require("./resume-view");
+const { runDiscordCv, reportFailure, describeTarget, generatorEnv } = require("../discord-cv");
+const { templateNameFor, prepareResumeView } = require("./resume-view");
 
 const KEY = "test-relay-key-0123456789abcdefghijklmnop";
 const NOW = 1_800_000_000_000;
@@ -189,4 +189,52 @@ test("the Discord workflow keeps the request sealed and uploads no artifact", ()
   assert.doesNotMatch(workflow, /TARGET_ROLE|JOB_DESCRIPTION|DISCORD_WEBHOOK_URL/);
   assert.match(workflow, /DISCORD_RELAY_KEY: \$\{\{ secrets\.DISCORD_RELAY_KEY \}\}/);
   assert.match(workflow, /if: failure\(\) && steps\.generate\.outcome == 'skipped'/);
+});
+
+const savedResume = {
+  template: "default",
+  basics: { name: "Alex Morgan", label: "Junior Software Engineer", targetCompany: "Saved Corp", hideDeclaration: false },
+  projects: [],
+};
+
+test("Discord requests are explicit: blank role and company mean none, not the saved ones", () => {
+  const general = prepareResumeView(savedResume, { TARGET_EXPLICIT: "true", TARGET_ROLE: "", TARGET_COMPANY: "" }).view.basics;
+  assert.equal(general.label, "");
+  assert.equal(general.targetCompany, "");
+  assert.equal(general.hideDeclaration, true, "no role: declaration hidden by default");
+
+  const roleOnly = prepareResumeView(savedResume, { TARGET_EXPLICIT: "true", TARGET_ROLE: "DevOps Engineer" }).view.basics;
+  assert.equal(roleOnly.label, "DevOps Engineer");
+  assert.equal(roleOnly.targetCompany, "", "generic 'your esteemed organization' wording");
+  assert.equal(roleOnly.hideDeclaration, false);
+
+  const forcedShow = prepareResumeView(savedResume, { TARGET_EXPLICIT: "true", DECLARATION: "show" }).view.basics;
+  assert.equal(forcedShow.hideDeclaration, false);
+  const forcedHide = prepareResumeView(savedResume, { TARGET_EXPLICIT: "true", TARGET_ROLE: "SE", DECLARATION: "hide" }).view.basics;
+  assert.equal(forcedHide.hideDeclaration, true);
+
+  // JobMail and the normal pipeline keep falling back to the saved values.
+  const jobmail = prepareResumeView(savedResume, { TARGET_ROLE: "", TARGET_COMPANY: "" }).view.basics;
+  assert.equal(jobmail.label, "Junior Software Engineer");
+  assert.equal(jobmail.targetCompany, "Saved Corp");
+  assert.equal(jobmail.hideDeclaration, false);
+});
+
+test("use_saved switches the worker back to saved values for blanks", () => {
+  const explicit = generatorEnv(request({ role: "", company: "", declaration: "show" }), {});
+  assert.equal(explicit.TARGET_EXPLICIT, "true");
+  assert.equal(explicit.DECLARATION, "show");
+  assert.equal(generatorEnv(request({ useSaved: true }), {}).TARGET_EXPLICIT, "");
+  assert.equal(describeTarget({ role: "", company: "", useSaved: true }), "CV with your saved role");
+});
+
+test("relay requests carry a validated declaration choice and use_saved flag", () => {
+  const valid = validateRelayRequest(request({ declaration: "hide", useSaved: true }), { now: NOW });
+  assert.equal(valid.declaration, "hide");
+  assert.equal(valid.useSaved, true);
+  const defaults = validateRelayRequest(request(), { now: NOW });
+  assert.equal(defaults.declaration, "");
+  assert.equal(defaults.useSaved, false);
+  assert.throws(() => validateRelayRequest(request({ declaration: "maybe" }), { now: NOW }), /declaration/);
+  assert.equal(validateRelayRequest(request({ useSaved: "yes" }), { now: NOW }).useSaved, false);
 });

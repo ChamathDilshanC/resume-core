@@ -37,11 +37,11 @@ function originalMessageUrl(request) {
   return `${DISCORD_API}/webhooks/${request.applicationId}/${request.interactionToken}/messages/@original`;
 }
 
-function describeTarget({ role, company }) {
+function describeTarget({ role, company, useSaved = false }) {
   if (role && company) return `CV for ${role} at ${company}`;
   if (role) return `CV for ${role}`;
   if (company) return `CV for ${company}`;
-  return "general-purpose CV";
+  return useSaved ? "CV with your saved role" : "general-purpose CV";
 }
 
 function runUrl(env) {
@@ -99,19 +99,26 @@ async function editOriginalWithPdf(request, content, pdf, displayName, { fetchIm
   });
 }
 
-// Runs generate-pdf.js in a child process with the request applied through
-// the same env variables the JobMail workflow uses.
+// The request applied through the env variables resume-view.js reads. Unless
+// use_saved was chosen, blanks mean "none" (TARGET_EXPLICIT), not "saved".
+function generatorEnv(request, env) {
+  return {
+    ...env,
+    TARGET_ROLE: request.role,
+    TARGET_COMPANY: request.company,
+    JOB_DESCRIPTION: request.jobDescription,
+    RESUME_TEMPLATE_OVERRIDE: request.template,
+    TARGET_EXPLICIT: request.useSaved ? "" : "true",
+    DECLARATION: request.declaration || "",
+  };
+}
+
+// Runs generate-pdf.js in a child process with the request applied.
 function runGenerator(request, env) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(ROOT, "generate-pdf.js")], {
       cwd: ROOT,
-      env: {
-        ...env,
-        TARGET_ROLE: request.role,
-        TARGET_COMPANY: request.company,
-        JOB_DESCRIPTION: request.jobDescription,
-        RESUME_TEMPLATE_OVERRIDE: request.template,
-      },
+      env: generatorEnv(request, env),
       stdio: ["ignore", "ignore", "pipe"],
     });
     let stderr = "";
@@ -190,4 +197,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { runDiscordCv, reportFailure, describeTarget, sensitiveValues };
+module.exports = { runDiscordCv, reportFailure, describeTarget, sensitiveValues, generatorEnv };
