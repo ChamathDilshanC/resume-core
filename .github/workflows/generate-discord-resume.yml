@@ -1,0 +1,77 @@
+name: Generate Discord CV
+
+# Dispatched by resume-admin's Discord interactions endpoint (/cv and the
+# "Generate tailored CV" message command). The request arrives sealed with
+# DISCORD_RELAY_KEY because this repository is public: inputs and logs never
+# carry the interaction token, role, company or job description in clear.
+# The PDF goes straight back to Discord; nothing is uploaded as an artifact.
+
+run-name: Discord CV ${{ inputs.request_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: "Opaque request ID from resume-admin"
+        required: true
+        type: string
+      payload:
+        description: "Sealed Discord request (v1.<base64url>)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-cv-${{ inputs.request_id }}
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      RESUME_JSON_PATH: ${{ github.workspace }}/data/resume.json
+      DISCORD_CV_REQUEST_ID: ${{ inputs.request_id }}
+      DISCORD_CV_PAYLOAD: ${{ inputs.payload }}
+    steps:
+      - name: Checkout resume-core
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Checkout resume-data (private)
+        uses: actions/checkout@v4
+        with:
+          repository: ChamathDilshanC/resume-data
+          token: ${{ secrets.RESUME_DATA_PAT }}
+          ref: main
+          path: data
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Calibri- and Arial-compatible fonts (Carlito, Liberation Sans)
+        run: sudo apt-get update && sudo apt-get install -y fonts-crosextra-carlito fonts-liberation
+
+      - name: Generate the CV and reply in Discord
+        id: generate
+        env:
+          DISCORD_RELAY_KEY: ${{ secrets.DISCORD_RELAY_KEY }}
+        run: node scripts/discord-cv.js
+
+      # The generate step reports its own failures to Discord; this covers an
+      # earlier step (checkout, npm ci, fonts) breaking so the reply does not
+      # stay on "thinking…" until the interaction token expires.
+      - name: Tell Discord the run failed
+        if: failure() && steps.generate.outcome == 'skipped'
+        env:
+          DISCORD_RELAY_KEY: ${{ secrets.DISCORD_RELAY_KEY }}
+        run: node scripts/discord-cv.js --report-failure

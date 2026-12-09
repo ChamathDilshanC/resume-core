@@ -7,8 +7,10 @@ const { buildTargetProfile, tailorProjects } = require("./ats-optimize");
 const DEFAULT_TEMPLATE = "default";
 const SIGNAL_TEMPLATE = "signal-ats";
 
+// RESUME_TEMPLATE_OVERRIDE (a one-off render, e.g. a Discord /cv request) wins
+// over the saved choice; RESUME_TEMPLATE is only a fallback when none is saved.
 function templateNameFor(sourceData, env = {}) {
-  return sourceData.template || env.RESUME_TEMPLATE || DEFAULT_TEMPLATE;
+  return env.RESUME_TEMPLATE_OVERRIDE || sourceData.template || env.RESUME_TEMPLATE || DEFAULT_TEMPLATE;
 }
 
 // Drops subject-result rows with no subject so templates can join the rest
@@ -21,7 +23,7 @@ function withCleanResults(edu) {
   return { ...edu, results };
 }
 
-// env: { TARGET_ROLE, TARGET_COMPANY, JOB_DESCRIPTION, RESUME_TEMPLATE }
+// env: { TARGET_ROLE, TARGET_COMPANY, JOB_DESCRIPTION, RESUME_TEMPLATE, RESUME_TEMPLATE_OVERRIDE }
 // Returns { view, templateName, profile, tailoring }.
 function prepareResumeView(sourceData, env = {}) {
   const templateName = templateNameFor(sourceData, env);
