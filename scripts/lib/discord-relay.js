@@ -19,6 +19,7 @@ const TAG_BYTES = 16;
 
 const TEMPLATES = ["apex-ats", "clarity-ats", "default", "iconic", "signal-ats", "ultra"];
 const LIMITS = { role: 120, company: 160, jobDescription: 12_000 };
+const DECLARATION_CHOICES = ["", "show", "hide"];
 
 function relayKey(secret) {
   const value = String(secret || "");
@@ -72,6 +73,8 @@ function validateRelayRequest(payload, { requestId, now = Date.now() } = {}) {
   }
   const template = payload.template ? String(payload.template) : "";
   if (template && !TEMPLATES.includes(template)) throw new Error("Unknown template requested.");
+  const declaration = payload.declaration ? String(payload.declaration) : "";
+  if (!DECLARATION_CHOICES.includes(declaration)) throw new Error("Unknown declaration choice.");
   return {
     requestId: String(payload.requestId || ""),
     applicationId: String(payload.applicationId),
@@ -80,8 +83,12 @@ function validateRelayRequest(payload, { requestId, now = Date.now() } = {}) {
     company: cleanText(payload.company, LIMITS.company),
     jobDescription: cleanText(payload.jobDescription, LIMITS.jobDescription, { multiline: true }),
     template,
+    declaration,
+    // false: blanks mean "none" (a general-purpose CV); true: blanks fall back
+    // to the role and company saved in resume-admin.
+    useSaved: payload.useSaved === true,
     expiresAt: payload.expiresAt,
   };
 }
 
-module.exports = { sealRelayPayload, openRelayPayload, validateRelayRequest, TEMPLATES, LIMITS };
+module.exports = { sealRelayPayload, openRelayPayload, validateRelayRequest, TEMPLATES, LIMITS, DECLARATION_CHOICES };
